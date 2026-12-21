@@ -9,13 +9,16 @@
 }
 
 .settings__section {
-  padding: var(--space-5) 0;
+  padding: var(--space-5);
   border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .settings__section:first-of-type {
   border-top: none;
-  padding-top: 0;
+  padding-top: none !important;
 }
 
 .settings__section h2 {
@@ -187,5 +190,18 @@
 .settings-detail { min-width: 0; }
 .settings-detail__title { margin: 0 0 var(--space-3); font-size: 20px; font-weight: 600; }
 .settings[data-layout="stack"] .settings-detail__title { display: none; }
-.settings-back { margin: 0 0 var(--space-3); padding: 8px 4px; border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: 15px; cursor: pointer; }
-.settings-detail .settings__section:first-of-type { padding-top: 0; }
+.settings-back { margin: 0 0 var(--space-3); padding: 8px 4px; border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
+.settings-detail /*.settings__section:first-of-type*/ { padding-top: 0; display: flex; flex-direction: column; gap: 10px;}
+
+/* 3.1.0 (Part III): prototype Settings home — uppercase group labels, hairline-bordered category blocks, pill search. */
+.settings-group h2 { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.settings-block { border: 1px solid var(--color-border); }
+.settings-search { border: 1px solid var(--color-border); }
+
+/* 3.1.0: yt-dlp access toggle in Service API keys */
+.settings__ytdlp { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-3) 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
+.settings__ytdlp-toggle { display: flex; gap: var(--space-3); align-items: flex-start; }
+.settings__ytdlp-toggle span { display: flex; flex-direction: column; gap: 4px; }
+.settings__ytdlp-toggle small { color: var(--color-text-muted); line-height: 1.45; }
+.settings__ytdlp-speed { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.settings__ytdlp-speed select { max-width: 70%; }
