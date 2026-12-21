@@ -1,6 +1,6 @@
+import { SPEEDS, setYtdlpAccess, useYtdlpAccess, ytdlpAccessSupported, type YtdlpSpeed } from "@/lib/services/ytdlpAccess";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { usePromotions } from "@/app/context/PromotionsContext";
-import { useTheme, type Theme } from "@/app/providers/ThemeProvider";
 import { useAuth } from "@/app/context/AuthContext";
 import { useLibrary } from "@/app/context/LibraryContext";
 import { useAppSettings, INTEGRATIONS } from "@/app/context/AppSettingsContext";
@@ -22,11 +22,9 @@ import { SyncSection } from "./SyncSection";
 import { BackupSection } from "./BackupSection";
 import { AiArtworkSection, AutoUpdateToggle, LegalSection, OsScanSection, PlaybackLookSection } from "./Settings3";
 import "./Settings.css";
+import { AppearanceEngineSettings } from "./AppearanceSettings";
+import { ExtensionsSettings } from "./ExtensionsSettings";
 
-const THEME_OPTIONS: { value: Theme; label: string }[] = [
-  { value: "dark", label: "Dark" },
-  { value: "light", label: "Light" },
-];
 
 const KEYED_SERVICES = Object.values(SERVICE_CLIENTS).filter((c) => c.envKeys.length > 0);
 
@@ -56,28 +54,13 @@ function AccountSection() {
 }
 
 function AppearanceSection() {
-  const { theme, setTheme } = useTheme();
+  // 3.1.0 (Part IV): Core UI Mode + Theme and Skin (Color Identity and Visual Skin, each with an explicit None). Banner settings stay below.
   return (
     <>
+      <AppearanceEngineSettings />
       <section className="settings__section">
-        <h2>Appearance</h2>
-        <p>BlackMusic supports dark and light — no other theme variants.</p>
-        <div className="settings__theme-options" role="radiogroup" aria-label="Theme">
-          {THEME_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={theme === option.value}
-              className="settings__theme-option"
-              data-active={theme === option.value}
-              onClick={() => setTheme(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-              <BannerSettings />
+        <h2>Banner</h2>
+        <BannerSettings />
       </section>
     </>
   );
@@ -148,7 +131,10 @@ export function Settings() {
   const mobile = useIsMobile();
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState<string | null>(null);
+  // "Manage" in the Playground's Extensions row opens this page on Plug-ins & Tools.
+  const [active, setActive] = useState<string | null>(() => {
+    try { const want = sessionStorage.getItem("blackmusic:openSettings"); sessionStorage.removeItem("blackmusic:openSettings"); return want; } catch { return null; }
+  });
 
   const groups = useMemo<{ title: string; rows: SettingsRow[] }[]>(() => [
     { title: "Library & listening", rows: [
@@ -172,7 +158,7 @@ export function Settings() {
       { id: "backup", title: "Backup & export", hint: "JSON, M3U8, CSV, restore", icon: "/assets/media/images/icons/general/navigations/backup-export.svg", tint: "#2fb36d", keywords: "backup restore export json m3u csv playlist", node: <BackupSection /> },
     ] },
     { title: "Plug-ins & tools", rows: [
-      { id: "plugins", title: "Plug-ins & Tools", hint: "yt-dlp, whisper.cpp, FFmpeg, speech models", icon: "/assets/media/images/icons/general/navigations/plugins-tools.svg", tint: "#e0568f", keywords: "plugins tools ytdlp whisper ffmpeg models speech transcription", node: <PluginsToolsSection /> },
+      { id: "plugins", title: "Plug-ins & Tools", hint: "Extensions, tools & integrations, speech models", icon: "/assets/media/images/icons/general/navigations/plugins-tools.svg", tint: "#e0568f", keywords: "plugins plug-ins tools ytdlp whisper ffmpeg models speech transcription extensions ravensyntha raven package install permissions sandbox enable disable kill integrations", node: <><ExtensionsSettings /><PluginsToolsSection /></> },
     ] },
     { title: "About", rows: [
       { id: "legal", title: "Privacy Policy & Terms", hint: "How your data is handled", icon: "/assets/media/images/icons/general/navigations/privacy-terms.svg", tint: "#4aa8a0", keywords: "privacy policy terms legal conditions", node: <LegalSection /> },
@@ -307,6 +293,7 @@ function PromotionsSection() {
 function ServiceKeysSection() {
   const [keys, setKeys] = useState<ServiceKeys>({});
   const [saved, setSaved] = useState(false);
+  const ytdlp = useYtdlpAccess();
 
   useEffect(() => {
     void loadServiceKeys().then(setKeys);
@@ -330,6 +317,30 @@ function ServiceKeysSection() {
         you trust this app to use, and never provide private client secrets or
         other sensitive credentials that should remain on a secure server.
       </p>
+      {ytdlpAccessSupported() && (
+        <div className="settings__ytdlp" role="group" aria-label="yt-dlp for online services">
+          <label className="settings__ytdlp-toggle">
+            <input type="checkbox" checked={ytdlp.enabled} onChange={(e) => setYtdlpAccess({ enabled: e.target.checked })} />
+            <span>
+              <strong>Use yt-dlp for online services</strong>
+              <small>
+                No API key (or can't afford one)? BlackMusic can use yt-dlp instead, so you can still browse and play full-length audio.
+                It lists and plays what yt-dlp supports on its own — SoundCloud and YouTube (full audio), Audius (public tracks) — and, for services whose
+                catalog or audio is locked behind their own login or DRM (Spotify, Apple Music, Amazon Music, Tidal, Pandora, Deezer, Yandex Music), it plays a
+                matching public upload and says so. Requests are paced to avoid blocks. Desktop only.
+              </small>
+            </span>
+          </label>
+          {ytdlp.enabled && (
+            <label className="settings__ytdlp-speed">
+              <span>Lookup pace</span>
+              <select value={ytdlp.speed} onChange={(e) => setYtdlpAccess({ speed: e.target.value as YtdlpSpeed })}>
+                {(Object.keys(SPEEDS) as YtdlpSpeed[]).map((k) => <option key={k} value={k}>{SPEEDS[k].label} — {SPEEDS[k].hint}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       <form className="settings__keys" onSubmit={onSave}>
         {KEYED_SERVICES.map((client) => (
           <label key={client.id} className="settings__key-row">
