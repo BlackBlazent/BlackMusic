@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { isRouted } from "@/lib/audio/audioEngine";
+import { PlaybackRecovery, REASONS, classify, extensionOfPath, isTruncatedEnd, recordDiagnostic, type FailureSnapshot } from "@/lib/audio/playbackRecovery";
+import { mimeTypeFor } from "@/lib/library/localAudioSource";
 import { serviceFetch } from "@/lib/services/serviceFetch";
 import type { LoopSection, RepeatMode, Track } from "@/lib/types";
 import { usePlaybackHistory } from "./PlaybackHistoryContext";
@@ -86,6 +88,16 @@ interface SavedSession {
 
 const PlaybackContext = createContext<PlaybackContextValue | null>(null);
 
+/**
+ * 3.1.0 (Part XIII) — a SECOND, tiny context holding only "which track is current" and "is the engine actually playing". Track lists read this
+ * instead of usePlayback(), so rows don't re-render on every position tick, and the indicator follows the real player state (not a selection).
+ */
+export interface ActivePlayState { trackId: string | null; playing: boolean }
+const ActivePlayContext = createContext<ActivePlayState>({ trackId: null, playing: false });
+export function useActivePlayState(): ActivePlayState {
+  return useContext(ActivePlayContext);
+}
+
 const DEFAULT_LOOP_SECTION: LoopSection = { enabled: false, start: 0, end: 0 };
 
 export function PlaybackProvider({ children }: { children: ReactNode }) {
@@ -118,6 +130,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   // Kept alongside their state counterparts so callbacks that are only ever
   // (re)created once — the <audio> listeners, the Spotify state-change handler —
   // can still read the current value instead of a stale closed-over one.
+  const repeatModeRef = useRef(repeatMode);
+  repeatModeRef.current = repeatMode;
   const loopSectionRef = useRef(loopSection);
   loopSectionRef.current = loopSection;
   const volumeRef = useRef(volume);
@@ -134,6 +148,18 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   // Guards against a slow blob read finishing after the user has already
   // moved on to a different track (e.g. rapid skips) and clobbering it.
   const loadRequestIdRef = useRef(0);
+  // 3.1.0 — failure diagnosis & recovery (see lib/audio/playbackRecovery.ts).
+  const recoveryRef = useRef(new PlaybackRecovery());
+  // What the listener last asked for. Recovery only keeps playback going when this is "play" (user pause/stop is respected).
+  const userIntentRef = useRef<"play" | "pause">("pause");
+  // One auto-advance per loaded source, and one failure verdict per loaded source — no duplicate "next" triggers.
+  const advancedForRequestRef = useRef(-1);
+  const failureHandledForRequestRef = useRef(-1);
+  // Blob URLs of previous sources, revoked only AFTER the new source is attached (revoking early could break a still-playing track).
+  const staleBlobUrlsRef = useRef<string[]>([]);
+  // Assigned further down (they read queue/index/repeat state); declared here so loadTrackAt's callbacks can reach them.
+  const recoverRef = useRef<(info: { code: number; message: string; truncated?: boolean; hasSource?: boolean }) => boolean>(() => false);
+  const unplayableRef = useRef<(track: Track, reason: string, _generic?: boolean) => void>(() => {});
 
   // --- Spotify bridge ----------------------------------------------------------
   //
@@ -168,7 +194,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   // exactly the "duration and seek stuck on the previous track" symptom.
 
   const loadTrackAt = useCallback(
-    (targetQueue: Track[], index: number, autoplay: boolean) => {
+    (targetQueue: Track[], index: number, autoplay: boolean, opts?: { retry?: boolean; auto?: boolean; startAt?: number }) => {
       const track = targetQueue[index];
       const audio = audioRef.current;
       if (!track) return;
@@ -179,13 +205,22 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       // Release the previous local or remote Blob URL whenever
       // the playback source changes.
       if (currentBlobUrlRef.current) {
-        URL.revokeObjectURL(currentBlobUrlRef.current);
+        staleBlobUrlsRef.current.push(currentBlobUrlRef.current);
         currentBlobUrlRef.current = null;
       }
+      const flushStaleBlobs = () => {
+        for (const u of staleBlobUrlsRef.current.splice(0)) URL.revokeObjectURL(u);
+      };
+
+      // A deliberate load (not a recovery retry or an automatic advance) gives the track a clean failure record.
+      if (!opts?.retry && !opts?.auto) recoveryRef.current.beginUserLoad(track.id);
+      userIntentRef.current = autoplay ? "play" : "pause";
+      // Only a recovery retry sets this here; session restore sets pendingSeekRef itself before calling in.
+      if (opts?.startAt !== undefined) pendingSeekRef.current = opts.startAt > 0 ? opts.startAt : null;
 
       setCurrentIndex(index);
       // Sleep timer counts WHOLE tracks: a track that has started will finish.
-      if (autoplay && sleepRef.current) {
+      if (autoplay && !opts?.retry && sleepRef.current) {
         const left = sleepRef.current.remainingSeconds - (track.duration || 180);
         setSleepTimer({ ...sleepRef.current, remainingSeconds: left });
       }
@@ -195,6 +230,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       setPosition(0);
 
       if (isSpotifyTrackId(track.id)) {
+        flushStaleBlobs();
         audio?.pause(); // make sure the local element isn't also making sound
         if (audio?.src) {
           audio.removeAttribute("src");
@@ -254,25 +290,30 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
         } catch (err) {
           if (loadRequestIdRef.current !== requestId) return;
     
-          pushNotification(
-            "Couldn't play track",
-            `${track.title}: ${err instanceof Error ? err.message : String(err)}`,
-          );
+          unplayableRef.current(track, `the stream couldn't be fetched (${err instanceof Error ? err.message : String(err)})`);
           return;
         }
       }
     
       audio.src = src;
+      flushStaleBlobs(); // the new source is attached — only now is it safe to release the previous one(s)
     
       if (autoplay) {
         void audio.play().catch((err) => {
-          pushNotification(
-            "Couldn't play track",
-            `${track.title}: ${err instanceof Error ? err.message : String(err)}`,
-          );
+          // AbortError = a newer load superseded this play(); NotAllowedError = the browser wants a gesture. Neither is a broken track.
+          const name = err instanceof DOMException ? err.name : "";
+          if (name === "AbortError" || loadRequestIdRef.current !== requestId) return;
+          if (name === "NotAllowedError") {
+            userIntentRef.current = "pause";
+            setIsPlaying(false);
+            pushNotification("Press play to start", `${track.title} is ready.`);
+            return;
+          }
+          // NotSupportedError → the <audio> "error" event follows and goes through recovery; anything else is reported once.
+          if (name !== "NotSupportedError") unplayableRef.current(track, err instanceof Error ? err.message : String(err), true);
         });
     
-        recordPlay(track.id);
+        if (!opts?.retry) recordPlay(track.id);
       }
     };
         
@@ -304,10 +345,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
           })
           .catch((err) => {
             if (loadRequestIdRef.current !== requestId) return;
-            pushNotification(
-              "Couldn't read file",
-              `${track.title}: ${err instanceof Error ? err.message : String(err)}`,
-            );
+            flushStaleBlobs();
+            unplayableRef.current(track, `the file couldn't be read (${err instanceof Error ? err.message : String(err)})`);
           });
         return;
       }
@@ -316,16 +355,18 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       if (needsResolving(track)) {
         pushNotification("Finding a stream…", `${track.title} — ${track.artist}`);
         resolveStream(track)
-          .then(({ url, preview }) => {
+          .then(({ url, preview, matched }) => {
             if (loadRequestIdRef.current !== requestId) return;
-            if (preview) pushNotification("Playing a 30-second preview", "Only a preview of this track was available (install/enable yt-dlp for the full song).");
+            if (preview) pushNotification("Playing a 30-second preview", "Only a preview of this track was available. On desktop you can allow full playback by turning on online access without keys in Settings → Service API keys; otherwise it may need setup in Settings → Plug-ins & Tools.");
+            // 3.1.0 (Part VI): be honest when the audio is a public match, not the original service's own stream.
+            else if (matched) pushNotification("Matched on a public source", `${track.title} — ${track.artist} is playing from a matching public version, not the original service's own stream.`);
             // assignAndMaybePlay(url);
             // Add void
             void assignAndMaybePlay(url);
           })
           .catch((err) => {
             if (loadRequestIdRef.current !== requestId) return;
-            pushNotification("Couldn't play track", `${track.title}: ${err instanceof Error ? err.message : String(err)}`);
+            unplayableRef.current(track, err instanceof Error ? err.message : String(err));
           });
         return;
       }
@@ -370,13 +411,132 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       void audio.play();
       return;
     }
+    // Spec 5.2: prevent duplicate next-track triggers — an automatic advance happens at most once per loaded source.
+    if (cause === "auto") {
+      if (advancedForRequestRef.current === loadRequestIdRef.current) return;
+      advancedForRequestRef.current = loadRequestIdRef.current;
+    }
     const nextIndex = resolveNextIndex(queue, 1);
     if (nextIndex === -1) return;
     if (cause === "auto" && repeatMode === "off" && nextIndex <= currentIndex) {
       setIsPlaying(false);
       return; // reached the end of the queue with nothing to repeat into
     }
-    loadTrackAt(queue, nextIndex, true);
+    loadTrackAt(queue, nextIndex, true, cause === "auto" ? { auto: true } : undefined);
+  };
+
+  /** Next track after the current one that hasn't already failed — queue order preserved, repeat/shuffle respected. -1 = none. */
+  const pickNextPlayable = (): number => {
+    const n = queue.length;
+    if (n <= 1) return -1;
+    if (shuffle) {
+      for (let tries = 0; tries < n * 2; tries++) {
+        const idx = resolveNextIndex(queue, 1);
+        if (idx !== -1 && idx !== currentIndex && !recoveryRef.current.hasFailed(queue[idx].id)) return idx;
+      }
+      return -1;
+    }
+    for (let step = 1; step < n; step++) {
+      let idx = currentIndex + step;
+      if (idx >= n) {
+        if (repeatMode !== "queue") return -1;
+        idx %= n;
+      }
+      if (!recoveryRef.current.hasFailed(queue[idx].id)) return idx;
+    }
+    return -1;
+  };
+
+  /**
+   * Spec 5.2 recovery sequence: detect → capture state → classify → reload (resume) → full reset → retry → skip to the next playable
+   * track → continue. Returns true when it started a retry (so a truncated `ended` doesn't also advance).
+   */
+  recoverRef.current = (info) => {
+    const audio = audioRef.current;
+    const track = currentTrackRef.current;
+    if (!audio || !track || isSpotifyTrackId(track.id)) return false;
+    // One verdict per loaded source — an error event firing twice (or error + ended) must not double-trigger.
+    if (failureHandledForRequestRef.current === loadRequestIdRef.current) return false;
+
+    const snapshot: FailureSnapshot = {
+      trackId: track.id,
+      title: track.title,
+      code: info.code,
+      message: info.message,
+      position: Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
+      duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+      readyState: audio.readyState,
+      networkState: audio.networkState,
+      hasSource: info.hasSource ?? true,
+      source: track.path ? "local" : "remote",
+      extension: extensionOfPath(track.path),
+      truncated: Boolean(info.truncated),
+    };
+    const kind = classify(snapshot);
+    if (kind === "ignore") return false;
+    failureHandledForRequestRef.current = loadRequestIdRef.current;
+    const step = recoveryRef.current.plan(snapshot);
+    // Diagnostic trail for bug reports (spec 5.1: trace the actual error; code 3 has no single cause).
+    const diag = {
+      ...snapshot,
+      at: Date.now(),
+      kind,
+      step: step.action,
+      canPlayType: snapshot.extension ? audio.canPlayType(mimeTypeFor(snapshot.extension)) || "no" : "n/a",
+      platform: typeof navigator !== "undefined" ? navigator.userAgent : "",
+    };
+    recordDiagnostic(diag);
+    console.warn("[BlackMusic] playback failure", diag);
+
+    // The listener paused/stopped: don't fight them. Report once, don't retry or skip.
+    if (userIntentRef.current !== "play") {
+      setIsPlaying(false);
+      if (recoveryRef.current.shouldNotify(track.id, kind)) pushNotification("Playback error", `Couldn't play "${track.title}" — ${REASONS[kind]}.`);
+      return false;
+    }
+
+    switch (step.action) {
+      case "ignore":
+        return false;
+      case "resume":
+        loadTrackAt(queue, currentIndex, true, { retry: true, startAt: step.startAt });
+        return true;
+      case "restart":
+        loadTrackAt(queue, currentIndex, true, { retry: true, startAt: 0 });
+        return true;
+      case "skip": {
+        const nextIndex = pickNextPlayable();
+        if (recoveryRef.current.shouldNotify(track.id, "skip")) {
+          pushNotification("Skipped a track", `"${track.title}" — ${step.reason}.${nextIndex === -1 ? "" : " Moving on."}`);
+        }
+        if (nextIndex === -1) {
+          setIsPlaying(false);
+          userIntentRef.current = "pause";
+          audio.pause();
+          return false;
+        }
+        loadTrackAt(queue, nextIndex, true, { auto: true });
+        return true;
+      }
+      case "stop":
+        setIsPlaying(false);
+        userIntentRef.current = "pause";
+        audio.pause();
+        pushNotification("Playback paused", `${step.reason}. Check the folder or drive these tracks live on.`);
+        return false;
+    }
+    return false;
+  };
+
+  // A source that never reached the <audio> element (file unreadable, stream unresolved) goes through the same bounded recovery.
+  unplayableRef.current = (track, reason) => {
+    if (currentTrackRef.current?.id !== track.id) return;
+    const audio = audioRef.current;
+    // No src was assigned yet: take the "network" path (reload → restart → skip) without an <audio> error code.
+    const handled = recoverRef.current({ code: 2, message: reason });
+    if (!handled && audio && userIntentRef.current === "play" && recoveryRef.current.shouldNotify(track.id, "unplayable")) {
+      pushNotification("Couldn't play track", `${track.title}: ${reason}`);
+    }
   };
 
   // --- <audio> element wiring ---------------------------------------------------
@@ -391,6 +551,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
 
     const onTimeUpdate = () => {
       setPosition(audio.currentTime);
+      // Recovery bookkeeping: a reloaded track that has played on for a few seconds is healthy again; a track that plays normally ends any failure streak.
+      const playing = currentTrackRef.current;
+      if (playing) {
+        recoveryRef.current.noteProgress(playing.id, audio.currentTime);
+        if (audio.currentTime > 5) recoveryRef.current.noteHealthyPlayback();
+      }
       const loop = loopSectionRef.current;
       if (loop.enabled && audio.currentTime >= loop.end) {
         audio.currentTime = loop.start;
@@ -408,19 +574,35 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
         pendingSeekRef.current = null;
       }
     };
-    const onEnded = () => advanceRef.current("auto");
-    const onPlay = () => setIsPlaying(true);
-    const onPause = () => setIsPlaying(false);
-    const onError = () => {
-      const track = currentTrackRef.current;
+    const onEnded = () => {
+      // `ended` far from the real end of a local file = truncated decode / bad header, not a finish: reload and carry on once (bounded),
+      // otherwise accept it as the end. Never for loop/repeat-track handling, which advanceRef owns.
+      const t = currentTrackRef.current;
+      if (t && t.path && repeatModeRef.current !== "track" && isTruncatedEnd(t.duration, audio.currentTime, "local")) {
+        if (recoverRef.current({ code: 0, message: "ended before the end of the file", truncated: true })) return;
+      }
+      advanceRef.current("auto");
+    };
+    const onPlay = () => {
+      userIntentRef.current = "play";
+      setIsPlaying(true);
+    };
+    const onPause = () => {
+      // A pause that isn't caused by an error or the natural end is the listener's (or the OS's) choice — remember it.
+      if (!audio.error && !audio.ended) userIntentRef.current = "pause";
       setIsPlaying(false);
-      // A failed load previously left the UI silently stuck showing "playing"
-      // with no sound and no duration — surfacing it, even generically, beats
-      // pretending nothing happened.
-      pushNotification(
-        "Playback error",
-        track ? `Couldn't play "${track.title}" (code ${audio.error?.code ?? "unknown"}).` : "Couldn't play the current track.",
-      );
+    };
+    const onError = () => {
+      setIsPlaying(false);
+      const code = audio.error?.code ?? 0;
+      const message = audio.error?.message ?? "";
+      const hasSource = Boolean(audio.getAttribute("src"));
+      // Diagnose → reset → retry → skip. Benign errors (the engine clearing its own element, a superseded load) are ignored inside.
+      const track = currentTrackRef.current;
+      const handled = recoverRef.current({ code, message, hasSource });
+      if (!handled && hasSource && code !== 1 && track && userIntentRef.current === "play" && recoveryRef.current.shouldNotify(track.id, `final-${code}`)) {
+        pushNotification("Playback error", `Couldn't play "${track.title}" (code ${code || "unknown"}).`);
+      }
     };
 
     audio.addEventListener("timeupdate", onTimeUpdate);
@@ -440,6 +622,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("error", onError);
       if (currentBlobUrlRef.current) URL.revokeObjectURL(currentBlobUrlRef.current);
+      for (const u of staleBlobUrlsRef.current.splice(0)) URL.revokeObjectURL(u);
     };
     // Bound once — loop section and advance logic are read from refs above,
     // so this never needs to tear down and re-bind the <audio> listeners.
@@ -502,8 +685,13 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     }
     const audio = audioRef.current;
     if (!audio) return;
-    if (audio.paused) void audio.play();
-    else audio.pause();
+    if (audio.paused) {
+      userIntentRef.current = "play";
+      void audio.play();
+    } else {
+      userIntentRef.current = "pause";
+      audio.pause();
+    }
   }, [isPlaying]);
 
   const next = useCallback(() => {
@@ -687,7 +875,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <PlaybackContext.Provider value={value}>{children}</PlaybackContext.Provider>;
+  const activePlay = useMemo<ActivePlayState>(() => ({ trackId: currentTrack?.id ?? null, playing: isPlaying }), [currentTrack?.id, isPlaying]);
+  return (
+    <PlaybackContext.Provider value={value}>
+      <ActivePlayContext.Provider value={activePlay}>{children}</ActivePlayContext.Provider>
+    </PlaybackContext.Provider>
+  );
 }
 
 export function usePlayback(): PlaybackContextValue {
