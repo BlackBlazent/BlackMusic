@@ -1,4 +1,4 @@
-# BlackMusic 3.0.0 (in progress) — Android & iOS
+# BlackMusic 3.1.0 — Android & iOS
 
 The desktop app and the mobile apps share one codebase (`src-tauri/src/lib.rs` is the common entry point).
 
@@ -13,7 +13,7 @@ The desktop app and the mobile apps share one codebase (`src-tauri/src/lib.rs` i
 | Screensaver | Works as an in-app visualizer after 5 min idle (a true OS screensaver is not possible on mobile) | platform limit |
 
 ## Android (builds on Windows)
-1. Install Android Studio (SDK 34, NDK 26), JDK 17, and the Rust targets:
+1. Install Android Studio (SDK 34, NDK 27.0.12077973 (set NDK_HOME to the same one)), JDK 17, and the Rust targets:
    `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`
 2. Set `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`.
 3. `pnpm tauri android init`
