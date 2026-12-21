@@ -1,4 +1,5 @@
 import type { Track } from "@/lib/types";
+import { browseViaYtdlp } from "./ytdlpBrowse";
 import { getPreference } from "@/lib/preferencesStore";
 import { serviceFetch, serviceJson } from "./serviceFetch";
 import { fetchAudiusTrending, audiusStreamUrl, type AudiusTrack } from "./audiusClient";
@@ -536,7 +537,7 @@ export async function loadServiceKeys(): Promise<ServiceKeys> {
 }
 
 /** Single entry point used by the Online page. */
-export async function fetchServiceTracks(serviceId: string, limit = 50): Promise<{ tracks: Track[]; needsKey: boolean }> {
+export async function fetchServiceTracks(serviceId: string, limit = 50): Promise<{ tracks: Track[]; needsKey: boolean; /** 3.1.0: results came from public sources because the service has no key */ publicMode?: boolean }> {
   if (serviceId.startsWith(CUSTOM_SERVICE_PREFIX)) {
     const api = (await loadCustomApis()).find((a) => a.id === serviceId.slice(CUSTOM_SERVICE_PREFIX.length) || a.id === serviceId);
     if (!api) return { tracks: [], needsKey: false };
@@ -545,16 +546,23 @@ export async function fetchServiceTracks(serviceId: string, limit = 50): Promise
   const client = SERVICE_CLIENTS[serviceId];
   if (!client) return { tracks: [], needsKey: false };
   const keys = await loadServiceKeys();
-  if (!client.isConfigured(keys)) return { tracks: [], needsKey: true };
+  if (!client.isConfigured(keys)) {
+    // 3.1.0: no key → desktop may browse through yt-dlp when the person has it switched on (rate-limited); otherwise ask for the key.
+    const viaYtdlp = await browseViaYtdlp(serviceId, undefined, limit).catch(() => null);
+    return viaYtdlp && viaYtdlp.length ? { tracks: viaYtdlp, needsKey: false, publicMode: true } : { tracks: [], needsKey: true };
+  }
   return { tracks: await client.fetchTracks(keys, limit), needsKey: false };
 }
 
 /** `@online-<service>:` search entry point. Falls back to filtering the service's chart when it has no search endpoint. */
-export async function searchServiceTracks(serviceId: string, query: string, limit = 30): Promise<{ tracks: Track[]; needsKey: boolean }> {
+export async function searchServiceTracks(serviceId: string, query: string, limit = 30): Promise<{ tracks: Track[]; needsKey: boolean; /** 3.1.0: results came from public sources because the service has no key */ publicMode?: boolean }> {
   const client = SERVICE_CLIENTS[serviceId];
   if (!client) return { tracks: [], needsKey: false };
   const keys = await loadServiceKeys();
-  if (!client.isConfigured(keys)) return { tracks: [], needsKey: true };
+  if (!client.isConfigured(keys)) {
+    const viaYtdlp = await browseViaYtdlp(serviceId, query, limit).catch(() => null);
+    return viaYtdlp && viaYtdlp.length ? { tracks: viaYtdlp, needsKey: false, publicMode: true } : { tracks: [], needsKey: true };
+  }
   if (client.search) return { tracks: await client.search(keys, query, limit), needsKey: false };
   const all = await client.fetchTracks(keys, 50);
   const needle = query.toLowerCase();
