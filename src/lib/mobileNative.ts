@@ -23,8 +23,8 @@ export class NativeAddonMissing extends Error {
   constructor(readonly addon: "ffmpeg" | "whisper") {
     super(
       addon === "ffmpeg"
-        ? "Audio conversion isn't included in this build of BlackMusic. (It needs the FFmpeg add-on — see docs/MOBILE_NATIVE.md.)"
-        : "Speech-to-text isn't included in this build of BlackMusic. (It needs the whisper.cpp add-on — see docs/MOBILE_NATIVE.md.)",
+        ? "Audio conversion isn't included in this build of BlackMusic."
+        : "Generating lyrics from audio isn't included in this build of BlackMusic.",
     );
     this.name = "NativeAddonMissing";
   }
