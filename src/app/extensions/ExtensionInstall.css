@@ -1,0 +1,17 @@
+.xi { width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }
+.xi__body { overflow-y: auto; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; }
+.xi__body h3 { margin: var(--space-2) 0 0; font-size: 0.95rem; }
+.xi__body p { margin: 0; }
+.xi__meta { color: var(--color-text-muted); font-size: 0.85rem; }
+.xi__caps { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 3px; }
+.xi__perm { border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: 6px; }
+.xi__perm legend { padding: 0 6px; font-weight: 600; }
+.xi__perm label { display: flex; align-items: center; gap: 8px; }
+.xi__perm small { color: var(--color-text-muted); }
+.xi__warn { color: #ff8a5c; }
+.xi__note { color: var(--color-text-muted); font-size: 0.85rem; }
+.xi__code { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-surface-sunken); font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; overflow-x: auto; white-space: pre; }
+.xi__actions { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
+.xi__actions button { padding: 8px 16px; border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text); font-weight: 600; }
+.xi__actions .xi__primary { background: var(--color-accent); color: #fff; }
+.xi__busy { position: fixed; bottom: 70px; right: 20px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-surface-raised); border: 1px solid var(--color-border); z-index: 50; }
