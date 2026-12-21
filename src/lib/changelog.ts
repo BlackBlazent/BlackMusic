@@ -66,10 +66,10 @@ export const CHANGELOG_2_2_0: { version: string; sections: ChangelogSection[] } 
       items: [
         "Update checks now explain exactly why they fail (draft release, missing Windows build in latest.json, bad signature) instead of a generic message — and the release workflow builds Windows and publishes non-draft releases so updating actually works.",
         "Services menu, link window, metadata editor and modals now live in one global overlay layer: they can be dragged anywhere, never disturb page layout, and the navbar and footer always stay on top.",
-        "YouTube and Last.fm tracks are playable (stream resolver backed by the bundled yt-dlp, with Deezer/Audius fallbacks). Tidal, Spotify and other services now report the real reason when something fails; Spotify asks for the full permission set and has a Reconnect button.",
+        "YouTube and Last.fm tracks are playable (with automatic fallbacks when a source is unavailable). Tidal, Spotify and other services now report the real reason when something fails; Spotify asks for the full permission set and has a Reconnect button.",
         "Service icons no longer get stuck on the large letter after one failed load.",
         "Playground stage never collapses: option panels are floating popovers, the page scrolls instead of squeezing, and lyrics adapt to the space available.",
-        "yt-dlp ships with the app (and can be updated or replaced in Settings → Plugins & Tools) — no Python install needed.",
+        "Playback tools ship with the app and can be updated in Settings → Plug-ins & Tools — nothing extra to install.",
       ],
     },
     {
@@ -87,13 +87,13 @@ export const CHANGELOG_2_2_0: { version: string; sections: ChangelogSection[] } 
     {
       heading: "Playground",
       items: [
-        "Karaoke lyrics, whisper.cpp lyric generation (offline), visualizer effects (Bars, Waves, Particles, Liquid), cover-art effects, timeline markers, focus zones, audio cutter, volume normalizer, pitch shifter, filters (reverb, echo, distortion, 8-bit), auto volume, deep-sleep fader, radio simulation, Hue mood lighting, live BPM/key/energy insights, aspect-ratio presets.",
+        "Karaoke lyrics, offline lyric generation, visualizer effects (Bars, Waves, Particles, Liquid), cover-art effects, timeline markers, focus zones, audio cutter, volume normalizer, pitch shifter, filters (reverb, echo, distortion, 8-bit), auto volume, deep-sleep fader, radio simulation, Hue mood lighting, live BPM/key/energy insights, aspect-ratio presets.",
       ],
     },
     {
       heading: "Library, Home, Folders",
       items: [
-        "Library: Bitrate Analyzer, Duplicate Finder, Memory Lane, Mood Tuner, Batch Tag Editor, Format Converter (needs ffmpeg), File Organizer (preview only), Smart Playlists.",
+        "Library: Bitrate Analyzer, Duplicate Finder, Memory Lane, Mood Tuner, Batch Tag Editor, Format Converter, File Organizer (preview only), Smart Playlists.",
         "Home: play this week / last 30 days, Memory Highlights, Listening Diary, Cover Battle.",
         "Folders: subfolder strip. Edit Metadata now covers album artist, year, genre, composer, comments, lyrics and artwork (embedded under 500 KB).",
       ],
@@ -181,4 +181,44 @@ export const CHANGELOG_3_0_0: { version: string; sections: ChangelogSection[] } 
   ],
 };
 
-export const LATEST_CHANGELOG = CHANGELOG_3_0_0;
+export const CHANGELOG_3_1_0: { version: string; sections: ChangelogSection[] } = {
+  version: "3.1.0",
+  sections: [
+    {
+      heading: "Playback",
+      items: [
+        "Playback recovers on its own: if a track stops or can't be decoded, BlackMusic retries, restarts it, and moves on to the next playable track instead of getting stuck — and tells you once, not repeatedly.",
+        "The progress bar animation is now the real timeline control — smooth, draggable and in step with the music, and it pauses when playback does.",
+        "A playing indicator shows which track, album, playlist or folder is playing, everywhere, and stays in step with the player.",
+      ],
+    },
+    {
+      heading: "Look & feel",
+      items: [
+        "Appearance has three independent choices: Dark / Light / System, a Color Identity and a Visual Skin — each with a None option. Hover to preview, click to apply.",
+        "A new set of original icons replaces text and emoji symbols in the player controls.",
+        "Tracks without cover art show a BlackMusic portrait (optionally animated) instead of a placeholder icon.",
+        "A refreshed, consistent design across Home, Playground, Local, Online, Library, Folders and Settings.",
+      ],
+    },
+    {
+      heading: "Library, playlists & navigation",
+      items: [
+        "Right-click (or long-press on a phone) any track for Pin to First, Edit Metadata, Add to Playlist and Remove from List.",
+        "Online playlists: create or import them, keep them on your device, and see where each track comes from. Playlists and Favorites now appear in the sidebar.",
+        "Dock Mode on phones: floating top bar, a side rail, and playback joined to the tab bar — all fading away after 3 seconds of inactivity.",
+        "You stay signed in when you open BlackMusic offline, and are asked to sign in again only if your account actually needs it.",
+      ],
+    },
+    {
+      heading: "Desktop",
+      items: [
+        "A terminal in the Playground, with a BlackMusic command line, your installed shells, and a file browser.",
+        "Extensions: add features safely from Settings → Extensions or the Playground. Each extension runs in a protected sandbox and only gets what you approve. Music Recognition is the first official extension.",
+        "The desktop release workflow now builds all platforms even when optional signing credentials aren't configured.",
+      ],
+    },
+  ],
+};
+
+export const LATEST_CHANGELOG = CHANGELOG_3_1_0;
