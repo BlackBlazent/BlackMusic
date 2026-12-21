@@ -4,6 +4,8 @@ import type { Playlist } from "@/app/context/PlaylistsContext";
 import { EditIcon, FolderIcon, PinIcon, PlaygroundIcon, TrashIcon } from "@/app/layout/icons";
 import { TrackMenu } from "@/app/components/TrackMenu";
 import "./QueueStrip.css";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
+import { FallbackArt } from "@/app/components/FallbackArt";
 
 export interface PlaylistFolder {
   playlist: Playlist;
@@ -128,8 +130,9 @@ export function QueueStrip({
                 title={`${track.title} — ${track.artist}`}
               >
                 <span className="queue-strip__thumb">
-                  {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <PlaygroundIcon />}
+                  {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <FallbackArt fallback={<PlaygroundIcon />} />}
                   {pinned && <PinIcon className="queue-strip__pin" />}
+                  <PlayingIndicator trackId={track.id} size={16} className="playing-indicator--badge" />
                 </span>
                 <span className="queue-strip__label">{track.title}</span>
               </button>
