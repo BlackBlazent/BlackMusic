@@ -14,6 +14,13 @@ export interface WhisperModel {
   installed: boolean;
   bundled: boolean;
   englishOnly: boolean;
+  /** Size on disk of the installed copy, when measurable. */
+  installedBytes?: number;
+  /** A file with this model's name exists but is incomplete/not a whisper.cpp model. */
+  corrupt: boolean;
+  /** A transcription is using this model right now (removal is refused). */
+  inUse: boolean;
+  downloading: boolean;
 }
 export interface Segment {
   start: number;
@@ -27,8 +34,11 @@ const CACHE_PREFIX = "blackmusic:whisperLyrics:";
 export async function listModels(): Promise<WhisperModel[]> {
   if (!isTauri()) return [];
   const { invoke } = await import("@tauri-apps/api/core");
-  const rows = await invoke<{ id: string; file: string; approx_mb: number; installed: boolean; bundled: boolean; english_only: boolean }[]>("whisper_list_models");
-  return rows.map((r) => ({ id: r.id, file: r.file, approxMb: r.approx_mb, installed: r.installed, bundled: r.bundled, englishOnly: r.english_only }));
+  const rows = await invoke<{ id: string; file: string; approx_mb: number; installed: boolean; bundled: boolean; english_only: boolean; installed_bytes?: number | null; corrupt?: boolean; in_use?: boolean; downloading?: boolean }[]>("whisper_list_models");
+  return rows.map((r) => ({
+    id: r.id, file: r.file, approxMb: r.approx_mb, installed: r.installed, bundled: r.bundled, englishOnly: r.english_only,
+    installedBytes: r.installed_bytes ?? undefined, corrupt: Boolean(r.corrupt), inUse: Boolean(r.in_use), downloading: Boolean(r.downloading),
+  }));
 }
 
 export async function downloadModel(id: string, onProgress: (done: number, total: number) => void): Promise<void> {
@@ -42,6 +52,12 @@ export async function downloadModel(id: string, onProgress: (done: number, total
   } finally {
     off();
   }
+}
+
+/** Stops an in-progress download (the partial file is discarded; an installed copy is untouched). */
+export async function cancelModelDownload(id: string): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("whisper_cancel_download", { id });
 }
 
 export async function importModel(sourcePath: string): Promise<string> {
@@ -58,7 +74,7 @@ export const getActiveModel = () => getPreference<string>(MODEL_KEY, "tiny");
 export const setActiveModel = (id: string) => setPreference(MODEL_KEY, id);
 
 export async function transcribe(path: string, opts: { language?: string; translate?: boolean; model?: string } = {}): Promise<Segment[]> {
-  if (!isTauri()) throw new Error("whisper.cpp needs the BlackMusic app.");
+  if (!isTauri()) throw new Error("Generating lyrics needs the BlackMusic app.");
   const { invoke } = await import("@tauri-apps/api/core");
   const modelId = opts.model ?? (await getActiveModel());
   if (isMobileOs()) return transcribeOnDevice(path, modelId, opts.language);
