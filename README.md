@@ -18,6 +18,10 @@
 **BlackMusic is a music player for the music you already own and the services you already use, together in one app.** It runs on Windows, macOS and Linux, with Android and iOS builds from the same code, and every online feature is opt-in.
 
 <a href="https://github.com/BlackBlazent/BlackMusic/releases"><img src="https://img.shields.io/github/v/release/BlackBlazent/BlackMusic?display_name=tag&sort=semver&label=Release&style=for-the-badge&labelColor=161b22&color=61AFEF" alt="Latest release"></a>
+<a href="https://www-blackblazent-com.vercel.app/blackmusic">
+  <img src="https://img.shields.io/website?url=https%3A%2F%2Fblackmusic.com%2Fblackmusic&label=BlackMusic&style=for-the-badge&labelColor=161b22&color=FF69B4"
+    alt="BlackMusic Website">
+</a>
 <a href="https://github.com/BlackBlazent/BlackMusic/releases"><img src="https://img.shields.io/github/downloads/BlackBlazent/BlackMusic/total?label=Downloads&style=for-the-badge&labelColor=161b22&color=98C379" alt="GitHub downloads"></a>
 <a href="./LICENSE"><img src="https://img.shields.io/badge/License-All%20rights%20reserved-161b22?style=for-the-badge&labelColor=161b22&color=E5C07B" alt="License: all rights reserved"></a>
 
@@ -29,10 +33,11 @@
 
 | | |
 | :-- | :-- |
-| **Current** | **3.0.0**, a stability and cross-platform update (see [Status](#status)) |
+| **Current** | **3.1.0**, recovery, appearance and extensions (see [CHANGELOG](CHANGELOG.md)) |
 | **Latest release** | [GitHub Releases](https://github.com/BlackBlazent/BlackMusic/releases) |
 | **Desktop** | Windows, macOS, Linux |
 | **Mobile** | Android and iOS, built from the same code ([MOBILE.md](./MOBILE.md)) |
+| **Extension** | Create here ([Github](https://github.com/BlackBlazent/ravensyntha/pkgs/npm/ravensyntha)) or ([ravensyntha](https://www.npmjs.com/package/ravensyntha))
 
 &nbsp;
 
@@ -343,4 +348,16 @@ If BlackMusic is useful to you, try it, tell us what broke, or star the reposito
 
 &nbsp;
 
-<sub>Last revised: November 2026</sub>
+
+<a href="https://t.me/+T___ESocDIAyNWNI"><img src="https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white&labelColor=161b22" alt="Telegram"></a>
+<a href="https://www.youtube.com/@BlackBlazent"><img src="https://img.shields.io/badge/YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white&labelColor=161b22" alt="YouTube"></a>
+<a href="https://www.linkedin.com/company/blackblazent/"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white&labelColor=161b22" alt="LinkedIn"></a>
+<a href="https://x.com/BlackBlazent"><img src="https://img.shields.io/badge/X-000000?style=for-the-badge&logo=x&logoColor=white&labelColor=161b22" alt="X"></a>
+<a href="https://www.facebook.com/BlackBlazent"><img src="https://img.shields.io/badge/Facebook-0866FF?style=for-the-badge&logo=facebook&logoColor=white&labelColor=161b22" alt="Facebook"></a>
+<a href="https://www.threads.net/@BlackBlazent"><img src="https://img.shields.io/badge/Threads-000000?style=for-the-badge&logo=threads&logoColor=white&labelColor=161b22" alt="Threads"></a>
+<a href="https://www.instagram.com/blackblazent"><img src="https://img.shields.io/badge/Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white&labelColor=161b22" alt="Instagram"></a>
+<a href="https://vk.com/blackblazent"><img src="https://img.shields.io/badge/VK-0077FF?style=for-the-badge&logo=vk&logoColor=white&labelColor=161b22" alt="VK"></a>
+<a href="https://www.tiktok.com/@blackblazent"><img src="https://img.shields.io/badge/TikTok-000000?style=for-the-badge&logo=tiktok&logoColor=white&labelColor=161b22" alt="TikTok"></a>
+
+
+<sub>Last revised: December 2026</sub>
