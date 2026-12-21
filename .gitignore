@@ -10,6 +10,11 @@ temp/
 LICENSE
 REQUIREMENTS_2_2_0.md
 REQUIREMENTS_3_0_0.md
+REQUIREMENTS_3_1_0.md
+docs/HANDOFF_CONTINUATION.md
+docs/IMPLEMENTATION_3_1_0.md
+docs/PRODUCTION_BUILD.md
+docs/SPEC_CHECKLIST_3_1_0.md
 dist-webos
 snap/*
 certificate/*
@@ -92,3 +97,5 @@ Desktop.ini # Windows desktop icon settings
 *.log   # Log files
 
 .tauri/
+.build/
+src-tauri/tauri.bundled-model.conf.json
