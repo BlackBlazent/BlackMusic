@@ -1,0 +1,83 @@
+/*
+  3.1.0 — Visual Skins (Part IV). A skin is STYLE only: shape, depth, borders, effects. It never sets colours of its own beyond
+  what the current Color Identity + UI Mode already resolved into --color-* tokens, so any skin works with any identity and mode,
+  and "None" (no data-skin attribute) leaves the stylesheet defaults untouched.
+
+  The same rules also style the live preview thumbnails in Settings (they carry data-skin / data-theme on the card), so a preview is the
+  real thing, not a picture of it.
+*/
+
+/* Panels a skin restyles are listed in each rule's :is(...) — add a class to every list to include a new surface. */
+
+/* ---- Minimal / Flat ---- */
+[data-skin="minimal"] { --radius-sm: 2px; --radius-md: 4px; --radius-lg: 6px; --color-border: color-mix(in srgb, var(--color-text) 10%, transparent); }
+[data-skin="minimal"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) { box-shadow: none; background-image: none; }
+
+/* ---- Glassmorphism ---- */
+[data-skin="glassmorphism"] { --radius-md: 12px; --radius-lg: 20px; }
+[data-skin="glassmorphism"] :is(.app-shell, .pv-stage) { background-image: radial-gradient(1200px 600px at 85% -10%, var(--color-accent-wash), transparent 60%), radial-gradient(900px 500px at -10% 110%, color-mix(in srgb, var(--color-secondary, var(--color-accent)) 14%, transparent), transparent 60%); }
+[data-skin="glassmorphism"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) {
+  background: color-mix(in srgb, var(--color-surface) 58%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+}
+
+/* ---- Neumorphism ---- */
+[data-skin="neumorphism"] { --radius-md: 14px; --radius-lg: 22px; --nm-hi: rgba(255, 255, 255, 0.05); --nm-lo: rgba(0, 0, 0, 0.5); }
+[data-theme="light"][data-skin="neumorphism"], [data-theme="light"] [data-skin="neumorphism"] { --nm-hi: rgba(255, 255, 255, 0.95); --nm-lo: rgba(120, 120, 140, 0.32); }
+[data-skin="neumorphism"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) {
+  background: var(--color-bg); border: 0;
+  box-shadow: 7px 7px 16px var(--nm-lo), -7px -7px 16px var(--nm-hi);
+}
+[data-skin="neumorphism"] :is(button:active, .pv-card[data-selected="true"]) { box-shadow: inset 4px 4px 9px var(--nm-lo), inset -4px -4px 9px var(--nm-hi); }
+
+/* ---- Cyberpunk / Neon ---- */
+[data-skin="cyberpunk-neon"] { --radius-sm: 2px; --radius-md: 4px; --radius-lg: 8px; }
+[data-skin="cyberpunk-neon"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) {
+  border: 1px solid var(--color-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent), 0 0 18px var(--color-accent-wash), inset 0 0 14px var(--color-accent-wash);
+}
+[data-skin="cyberpunk-neon"] :is(h1, h2) { text-shadow: 0 0 12px var(--color-accent-wash), 0 0 2px var(--color-accent); }
+
+/* ---- Brutalist ---- */
+[data-skin="brutalist"] { --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --color-border: var(--color-text); }
+[data-skin="brutalist"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) {
+  border: 2px solid var(--color-text); box-shadow: 5px 5px 0 var(--color-text); background-image: none;
+}
+[data-skin="brutalist"] :is(h1, h2, h3) { text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ---- Luxury / Premium ---- */
+[data-skin="luxury-premium"] { --radius-md: 6px; --radius-lg: 10px; }
+[data-skin="luxury-premium"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 7%, transparent), transparent 55%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+[data-skin="luxury-premium"] :is(h1, h2) { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.02em; }
+
+/* ---- Retro / Synthwave ---- */
+[data-skin="retro-synthwave"] { --radius-md: 6px; --radius-lg: 12px; }
+[data-skin="retro-synthwave"] :is(.app-shell, .pv-stage) {
+  background-image: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--color-accent) 18%, transparent) 100%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--color-secondary, var(--color-accent)) 10%, transparent) 0 1px, transparent 1px 44px);
+}
+[data-skin="retro-synthwave"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) {
+  border: 1px solid color-mix(in srgb, var(--color-secondary, var(--color-accent)) 60%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--color-accent) 28%, transparent), 0 2px 0 var(--color-accent);
+}
+[data-skin="retro-synthwave"] :is(h1, h2) { background: linear-gradient(90deg, var(--color-accent), var(--color-secondary, var(--color-accent))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---- Skeuomorphic ---- */
+[data-skin="skeuomorphic"] { --radius-md: 9px; --radius-lg: 14px; }
+[data-skin="skeuomorphic"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(0, 0, 0, 0.12));
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 3px 6px rgba(0, 0, 0, 0.4);
+}
+[data-skin="skeuomorphic"] button:active { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5); }
+
+/* Reduced motion / transparency preferences: glass falls back to solid surfaces. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-skin="glassmorphism"] :is(.sidebar, .topbar, .global-bar, .settings__section, .tile, .online-hero__card, .online-playlists__card, .account-popover, .track-menu__panel, .changelog-dialog, .pv-card) { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
