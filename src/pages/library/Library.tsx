@@ -14,11 +14,16 @@ import { useNotifications } from "@/app/context/NotificationsContext";
 import type { Promotion } from "@/lib/promotions/types";
 import { SkeletonRows } from "@/app/components/Skeleton";
 import type { Track } from "@/lib/types";
+import { fromPlaylistTrack } from "@/lib/online/onlinePlaylists";
 import { useT } from "@/lib/i18n";
 import { LibraryCards, SmartPlaylists } from "./LibraryTools";
 import { useTracksWithExtras } from "@/lib/library/trackExtras";
 import "./Library.css";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
+import { useTrackContextMenu } from "@/app/components/TrackContextMenu";
+import { useLocation } from "react-router-dom";
 
+import { FallbackArt } from "@/app/components/FallbackArt";
 type View = "all" | "genre" | "country" | "year" | "albums" | "composers" | "artists" | "mood" | "playlists" | "favorites";
 type GroupView = "genre" | "country" | "year" | "composers" | "mood";
 const GROUP_VIEWS: GroupView[] = ["genre", "country", "year", "composers", "mood"];
@@ -79,7 +84,7 @@ export function Library() {
     const entries = [...map.entries()];
     return v === "year" ? entries.sort((a, b) => Number(b[0]) - Number(a[0])) : entries.sort((a, b) => a[0].localeCompare(b[0]));
   };
-  const { favoriteIds } = useFavorites();
+  const { favoriteIds, sourceSnapshots } = useFavorites();
   const { playTrack } = usePlayback();
   const { playlists, createPlaylist, deletePlaylist, togglePin, updatePlaylistDetails, setCover, removeTrack } = usePlaylists();
   const [view, setView] = usePersistentState<View>("library.view", "all");
@@ -88,6 +93,18 @@ export function Library() {
   useEffect(() => {
     if (ready && (GROUP_VIEWS as string[]).includes(view) && !available[view as GroupView]) setView("all");
   }, [ready, view, available, setView]);
+  // 3.1.0 (Part XI): the Sidebar's Playlist / Favorites entries deep-link here through router state.
+  const routeState = useLocation().state as { openPlaylist?: string; openView?: View } | null;
+  useEffect(() => {
+    if (routeState?.openPlaylist) {
+      setView("playlists");
+      setOpenGroup(`playlist::${routeState.openPlaylist}`);
+    } else if (routeState?.openView) {
+      setView(routeState.openView);
+      setOpenGroup(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeState]);
   const albumPromos = useManualPromotions("library-albums");
   const artistPromos = useManualPromotions("library-artists");
   const playlistPromos = useManualPromotions("library-playlists");
@@ -114,9 +131,18 @@ export function Library() {
     return [...byArtist.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [tracks]);
 
-  const favoriteTracks = useMemo(
-    () => tracks.filter((t) => favoriteIds.has(t.id)),
-    [tracks, favoriteIds],
+  // 3.1.0 (§11.3): favourites include starred online items (kept with their source), not just local files.
+  const favoriteTracks = useMemo(() => {
+    const byId = new Map(tracks.map((t) => [t.id, t] as const));
+    const out: Track[] = [];
+    for (const id of favoriteIds) {
+      const local = byId.get(id);
+      if (local) out.push(local);
+      else if (sourceSnapshots[id]) out.push(fromPlaylistTrack(sourceSnapshots[id]));
+    }
+    return out;
+  },
+    [tracks, favoriteIds, sourceSnapshots],
   );
 
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
@@ -144,6 +170,7 @@ export function Library() {
         return (
           <GroupDetail
             title={album.name}
+                      ids={album.tracks.map((x) => x.id)}
             subtitle={album.artist}
             art={album.tracks[0]?.artworkUrl}
             onBack={() => setOpenGroup(null)}
@@ -159,6 +186,7 @@ export function Library() {
         return (
           <GroupDetail
             title={artist.name}
+                      ids={artist.tracks.map((x) => x.id)}
             subtitle={`${new Set(artist.tracks.map((t) => t.album)).size} album(s) · ${artist.tracks.length} tracks`}
             round
             onBack={() => setOpenGroup(null)}
@@ -249,7 +277,7 @@ export function Library() {
             ) : (
               <div className="library-page__grid">
                 {groupsFor(view as GroupView).map(([value, list]) => (
-                  <Tile key={value} art={list.find((x) => x.artworkUrl)?.artworkUrl} title={value} subtitle={`${list.length} track(s)`} onClick={() => setOpenGroup(`${view}::${value}`)} />
+                  <Tile key={value} ids={list.map((x) => x.id)} art={list.find((x) => x.artworkUrl)?.artworkUrl} title={value} subtitle={`${list.length} track(s)`} onClick={() => setOpenGroup(`${view}::${value}`)} />
                 ))}
               </div>
             ))}
@@ -265,7 +293,7 @@ export function Library() {
             <TrackList
               tracks={favoriteTracks}
               onPlay={(track) => playTrack(track, favoriteTracks)}
-              empty="No favorites yet — star a track from Local or Playground."
+              empty="No favorites yet — star a track from Local, Online or Playground."
             />
           )}
 
@@ -345,6 +373,7 @@ export function Library() {
                         key={playlist.id}
                         art={playlist.coverUrl ?? trackById.get(playlist.trackIds[0])?.artworkUrl}
                         title={playlist.name}
+                        ids={playlist.trackIds}
                         subtitle={`${playlist.trackIds.length} track${playlist.trackIds.length === 1 ? "" : "s"}${playlist.mood ? ` · ${playlist.mood}` : ""}`}
                         pinned={playlist.pinned}
                         onClick={() => setOpenGroup(`playlist::${playlist.id}`)}
@@ -377,6 +406,7 @@ function Tile({
   subtitle,
   round,
   pinned,
+  ids,
   onClick,
 }: {
   art?: string;
@@ -384,6 +414,8 @@ function Tile({
   subtitle: string;
   round?: boolean;
   pinned?: boolean;
+  /** 3.1.0: ids of the tracks this tile stands for — shows the active-play indicator when the playing track is one of them. */
+  ids?: readonly string[];
   onClick: () => void;
 }) {
   return (
@@ -391,6 +423,7 @@ function Tile({
       <span className={round ? "tile__art tile__art--round" : "tile__art"}>
         {art ? <img src={art} alt="" /> : <LibraryIcon />}
         {pinned && <PinIcon className="tile__pin" />}
+        {ids && <PlayingIndicator ids={ids} size={16} className="playing-indicator--badge" />}
       </span>
       <span className="tile__title">{title}</span>
       <span className="tile__subtitle">{subtitle}</span>
@@ -398,6 +431,7 @@ function Tile({
   );
 }
 
+{/*
 function GroupDetail({
   title,
   subtitle,
@@ -430,7 +464,55 @@ function GroupDetail({
       {children}
     </div>
   );
+}*/}
+
+
+function GroupDetail({
+  title,
+  subtitle,
+  art,
+  round,
+  ids,
+  onBack,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  art?: string;
+  round?: boolean;
+  ids?: readonly string[];
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="group-detail">
+      <button type="button" className="group-detail__back" onClick={onBack}>
+        ← Back
+      </button>
+
+      <div className="group-detail__header">
+        <span className={round ? "group-detail__art group-detail__art--round" : "group-detail__art"}>
+          {art ? <img src={art} alt="" /> : <LibraryIcon />}
+          {ids && (
+            <PlayingIndicator
+              ids={ids}
+              size={16}
+              className="playing-indicator--badge"
+            />
+          )}
+        </span>
+
+        <div>
+          <h1>{title}</h1>
+          <p>{subtitle}</p>
+        </div>
+      </div>
+
+      {children}
+    </div>
+  );
 }
+
 
 function PlaylistDetail({
   playlist,
@@ -466,7 +548,7 @@ function PlaylistDetail({
       </button>
       <div className="group-detail__header">
         <span className="group-detail__art group-detail__art--cover">
-          {playlist.coverUrl ?? tracks[0]?.artworkUrl ? <img src={playlist.coverUrl ?? tracks[0]?.artworkUrl} alt="" /> : <LibraryIcon />}
+          {playlist.coverUrl ?? tracks[0]?.artworkUrl ? <img src={playlist.coverUrl ?? tracks[0]?.artworkUrl} alt="" /> : <FallbackArt fallback={<LibraryIcon />} />}
           <button type="button" className="group-detail__cover-btn" onClick={() => fileRef.current?.click()} title="Upload cover art">
             <ImageIcon />
           </button>
@@ -608,6 +690,12 @@ function TrackList({
   renderBefore?: (track: Track, index: number) => ReactNode;
 }) {
   const { isFavorite, toggleFavorite } = useFavorites();
+  // 3.1.0 (Part X §10.3): the same entries the More (…) button offers, on right-click / long-press — one implementation, no divergent menu.
+  const rowMenu = useTrackContextMenu();
+  const contextItemsFor = (track: Track) => [
+    ...(menuFor?.(track) ?? []),
+    ...(onRemove ? [{ label: "Remove from playlist", icon: <TrashIcon />, danger: true, onSelect: () => onRemove(track) }] : []),
+  ];
 
   if (tracks.length === 0 && empty) {
     return <p className="library-page__empty-text">{empty}</p>;
@@ -618,8 +706,9 @@ function TrackList({
       {tracks.map((track, index) => (
         <Fragment key={track.id}>
           {renderBefore?.(track, index)}
-          <div className="library-page__track" onDoubleClick={() => onPlay(track)}>
+          <div className="library-page__track" onDoubleClick={() => onPlay(track)} {...rowMenu.bind(() => contextItemsFor(track))}>
             <button type="button" onClick={() => onPlay(track)} className="library-page__track-title">
+              <PlayingIndicator trackId={track.id} />
               {track.title}
             </button>
             <span>{track.artist}</span>
@@ -641,6 +730,7 @@ function TrackList({
           </div>
         </Fragment>
       ))}
+      {rowMenu.element}
     </div>
   );
 }
