@@ -1,0 +1,35 @@
+/* Compact Extensions row: a strip of small icon tiles; each opens its interface in a popup (ExtensionPopup). Tokens only. */
+.pgx { margin: 0 var(--space-4) var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
+.pgx__head { display: flex; align-items: center; gap: var(--space-3); }
+.pgx__head strong { font-size: 0.95rem; }
+.pgx__head small { color: var(--color-text-muted); }
+.pgx__actions { display: flex; gap: var(--space-1); margin-left: auto; }
+.pgx__actions button { padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; color: var(--color-text-muted); }
+.pgx__actions button:hover:not(:disabled) { background: var(--color-hover); color: var(--color-text); }
+.pgx__actions button:disabled { opacity: 0.4; cursor: default; }
+.pgx__add { position: relative; flex: 0 0 auto; }
+.pgx__add > button { width: 26px; height: 26px; border-radius: 50%; background: var(--color-accent-wash); display: grid; place-items: center; }
+.pgx__add > button img { width: 16px; height: 16px; pointer-events: none; }
+.pgx__add > button:hover { background: var(--color-accent); }
+/* The menu itself: rendered in the global popover layer (AnchoredPopover), so it is plain content here — no absolute positioning, no clipping. */
+.pgx__menu { display: flex; flex-direction: column; margin: -4px -8px; }
+.pgx__menu button { padding: 9px 12px; text-align: left; border-radius: var(--radius-sm); color: var(--color-text); }
+.pgx__menu button:hover { background: var(--color-accent-wash); }
+.pgx__empty { margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: 0.8rem; }
+
+/* the icon strip */
+.pgx__strip { margin-top: var(--space-2); display: flex; gap: var(--space-2); overflow-x: auto; overflow-y: hidden; padding: 2px 2px var(--space-1); scrollbar-width: none; }
+.pgx__strip::-webkit-scrollbar { display: none; }
+.pgx__tile { position: relative; flex: 0 0 74px; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 5px; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface-raised); transition: border-color var(--duration-fast), box-shadow var(--duration-fast), transform var(--duration-fast); }
+.pgx__tile:hover { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent), 0 4px 14px rgba(0, 0, 0, 0.35); transform: translateY(-1px); }
+.pgx__icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--color-accent-wash); color: var(--color-accent); font-weight: 700; overflow: hidden; }
+.pgx__icon img { width: 22px; height: 22px; object-fit: contain; }
+.pgx__name { max-width: 100%; font-size: 0.68rem; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+.pgx__sub { max-width: 100%; font-size: 0.58rem; line-height: 1.1; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* running dot / error dot */
+.pgx__tile[data-status="active"]::after, .pgx__tile[data-status="error"]::after { content: ""; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
+.pgx__tile[data-status="error"]::after { background: #ff6b81; }
+.pgx__tile[data-status="disabled"] { opacity: 0.55; }
+
+/* Playground Extension Responsive */
+.app-shell[data-mobile="true"] .pgx__head { overflow-y: scroll; width: 100%; }
