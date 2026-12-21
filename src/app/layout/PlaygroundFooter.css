@@ -1,0 +1,25 @@
+/* 3.1.0 — Playground footer: resize bar → horizontal Up Next → terminal. Mirrors the global bar's resize handle and surface. */
+.pgf { position: relative; display: flex; flex-direction: column; flex-shrink: 0; background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.pgf__resize { height: 10px; cursor: row-resize; touch-action: none; display: grid; place-items: center; }
+.pgf__resize::after { content: ""; width: 56px; height: 3px; border-radius: 2px; background: var(--color-border-strong); transition: background var(--duration-fast); }
+.pgf__resize:hover::after, .pgf__resize:focus-visible::after, .pgf[data-resizing="true"] .pgf__resize::after { background: var(--color-accent); }
+.pgf__resize:focus-visible { outline: none; }
+.pgf__body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.pgf__queue { flex: 0 0 auto; display: flex; flex-direction: column; padding: 0 var(--space-5) var(--space-2); border-bottom: 1px solid var(--color-border); overflow: hidden; }
+.pgf__queue header { display: flex; align-items: center; justify-content: space-between; margin: var(--space-1) 0; }
+.pgf__queue h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-faint); }
+.pgf__queue-nav { display: inline-flex; gap: var(--space-1); }
+.pgf__queue-nav button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 999px; color: var(--color-text-muted); }
+.pgf__queue-nav button:hover { background: var(--color-hover); color: var(--color-text); }
+.pgf__queue-nav svg { width: 16px; height: 16px; }
+.pgf__strip { display: flex; gap: var(--space-3); overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-1); scroll-snap-type: x proximity; scrollbar-width: thin; }
+.pgf__item { flex: 0 0 220px; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); text-align: left; scroll-snap-align: start; }
+.pgf__item:hover { border-color: var(--color-border-strong); background: var(--color-hover); }
+.pgf__art { width: 48px; height: 48px; flex: 0 0 48px; border-radius: var(--radius-sm); overflow: hidden; display: grid; place-items: center; background: var(--color-surface); }
+.pgf__art img { width: 100%; height: 100%; object-fit: cover; }
+.pgf__meta { display: flex; flex-direction: column; min-width: 0; }
+.pgf__meta strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pgf__meta small { font-size: 11px; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pgf__empty { margin: var(--space-3) 0; font-size: 12px; color: var(--color-text-muted); }
+.pgf__terminal { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.pgf__terminal .tp { border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; }
