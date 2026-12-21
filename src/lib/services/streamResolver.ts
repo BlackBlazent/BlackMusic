@@ -4,10 +4,16 @@ import { isTauri } from "@/lib/platform";
 // import { isMobileOs } from "@/lib/useIsMobile";
 // import { getPreference } from "@/lib/preferencesStore";
 import { serviceJson } from "./serviceFetch";
+import { isMobileOs } from "@/lib/useIsMobile";
+import { failureMessage, planResolution } from "./sourceResolution";
+import { limitedYtdlp, ytdlpAccessEnabled } from "./ytdlpAccess";
 
 /**
  * 2.2.0 — makes "listed but not playable" tracks playable (the Last.fm / YouTube bug: music was fetched
  * and shown, but had no stream URL so nothing played).
+ *
+ * 3.1.0: the order below is now decided by `sourceResolution.planResolution` per service and platform (yt-dlp is desktop-only and, for DRM
+ * services, only ever a labelled public-source MATCH). The list describes the desktop default.
  *
  * Resolution order for a track with no `sourceUrl`:
  *   1. `resolve.kind === "youtube"`  → bundled yt-dlp extracts the best audio stream of that video.
@@ -42,7 +48,7 @@ async function viaYtDlp(target: string): Promise<string> {
     "-g",
   ]);
   const url = stdout.trim().split("\n")[0]?.trim();
-  if (!url) throw new Error("yt-dlp returned no stream.");
+  if (!url) throw new Error("Couldn't find a playable stream for this track.");
   return url;
 }
 
@@ -123,26 +129,47 @@ export interface ResolvedStream {
   url: string;
   /** True when only a 30-second preview could be found. */
   preview: boolean;
+  /** 3.1.0: how it was resolved, so the UI/diagnostics can be honest ("matched on a public source" is not "Spotify's stream"). */
+  method?: "official" | "alternative" | "ytdlp";
+  /** True when the audio is a public-source match for the track rather than the track's own service stream. */
+  matched?: boolean;
 }
 
+/** Stream extraction is a DESKTOP-only capability (Part VI §6.4): never offered on Android/iOS, whatever the plugins say. */
+export const desktopExtractionAllowed = (): boolean => isTauri() && !isMobileOs();
+
 export async function resolveStream(track: Track): Promise<ResolvedStream> {
-  if (track.sourceUrl) return { url: track.sourceUrl, preview: false };
+  if (track.sourceUrl) return { url: track.sourceUrl, preview: false, method: "official" };
   const recipe = track.resolve;
   if (!recipe) throw new Error("This track has no playable source.");
 
-  const key = recipe.kind === "youtube" ? `yt:${recipe.videoId}` : `q:${recipe.query}`;
+  const key = recipe.kind === "youtube" ? `yt:${recipe.videoId}` : recipe.kind === "url" ? `u:${recipe.url}` : `q:${recipe.query}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return { url: hit.url, preview: false };
+  if (hit && Date.now() - hit.at < TTL_MS) return { url: hit.url, preview: false, method: "ytdlp" };
+
+  // Capability detection → ordered plan (official → authorized alternative → yt-dlp on desktop → clear response).
+  const adapterId = track.provider ?? (track.id.includes(":") ? track.id.split(":")[0] : "unknown");
+  const desktop = desktopExtractionAllowed();
+  const env = { desktopExtraction: desktop && ytdlpAccessEnabled(), extractionOffByUser: desktop && !ytdlpAccessEnabled(), authenticated: true, hasDirectUrl: false, recipe: recipe.kind === "search" ? "search" : "youtube" } as const;
+  const plan = planResolution(adapterId, env);
 
   const errors: string[] = [];
-  if (isTauri()) {
-    try {
-      const target = recipe.kind === "youtube" ? `https://www.youtube.com/watch?v=${recipe.videoId}` : `ytsearch1:${recipe.query || cleanQuery(track)}`;
-      const url = await viaYtDlp(target);
-      cache.set(key, { url, at: Date.now() });
-      return { url, preview: false };
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e));
+  const query = recipe.kind === "search" ? recipe.query : cleanQuery(track);
+  for (const step of plan.steps) {
+    if (step.method === "ytdlp") {
+      try {
+        const target = recipe.kind === "youtube" ? `https://www.youtube.com/watch?v=${recipe.videoId}` : recipe.kind === "url" ? recipe.url : `ytsearch1:${recipe.query || cleanQuery(track)}`;
+        const url = await limitedYtdlp(() => viaYtDlp(target)); // paced + cool-down so third-party services don't block the person's IP
+        cache.set(key, { url, at: Date.now() });
+        return { url, preview: false, method: "ytdlp", matched: plan.isMatch };
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : String(e));
+      }
+    } else if (step.method === "alternative") {
+      const deezer = await viaDeezer(query).catch(() => null);
+      if (deezer) return { url: deezer, preview: true, method: "alternative", matched: true };
+      const audius = await viaAudius(query);
+      if (audius) return { url: audius, preview: false, method: "alternative", matched: true };
     }
   }
 
@@ -159,13 +186,7 @@ export async function resolveStream(track: Track): Promise<ResolvedStream> {
 //
   // [PIPED-BUILD] ---- END ----
 
-  const query = recipe.kind === "search" ? recipe.query : cleanQuery(track);
-  const deezer = await viaDeezer(query).catch(() => null);
-  if (deezer) return { url: deezer, preview: true };
-  const audius = await viaAudius(query);
-  if (audius) return { url: audius, preview: false };
-
-  throw new Error(errors[0] ?? "No playable match found for this track.");
+  throw new Error(failureMessage(adapterId, env, errors[0]));
   // [PIPED-BUILD] when the Piped block is enabled, use this line INSTEAD of the one above (shows the useful error on mobile):
   // throw new Error((isMobileOs() ? errors[errors.length - 1] : errors[0]) ?? "No playable match found for this track.");
 }
