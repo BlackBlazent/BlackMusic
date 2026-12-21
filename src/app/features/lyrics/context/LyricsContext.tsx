@@ -108,7 +108,7 @@ export function LyricsProvider({ children }: { children: ReactNode }) {
       },
       generateFromAudio: async () => {
         if (!currentTrack?.path) {
-          push("Can't transcribe this track", "whisper.cpp works on local files — play a track from your library.");
+          push("Can't transcribe this track", "Lyrics can only be generated for files in your library — play a track from your library.");
           return;
         }
         setTranscribing(true);
@@ -119,7 +119,7 @@ export function LyricsProvider({ children }: { children: ReactNode }) {
           await cacheWhisperLyrics(doc);
           setDocument(doc);
           setStatus("ready");
-          push("Lyrics generated", `Transcribed “${currentTrack.title}” with whisper.cpp.`);
+          push("Lyrics generated", `Generated lyrics for “${currentTrack.title}”.`);
         } catch (e) {
           push("Transcription failed", e instanceof Error ? e.message : String(e));
         } finally {
