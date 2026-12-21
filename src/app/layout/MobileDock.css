@@ -1,0 +1,40 @@
+/* 3.1.0 — mobile Dock Mode. Everything keys off .app-shell[data-mobile-dock="true"]; with it off, none of this applies. */
+.app-shell[data-mobile-dock="true"] { --dock-rail-w: 68px; }
+.app-shell[data-mobile-dock="true"] .app-shell__content {/*Fix dockmode mobile UI error.*/ width: 100%; height: 100%; position: fixed; left: 0; } /*padding-left: calc(var(--dock-rail-w) + 8px);*/ /* constant: fading never reflows the page */
+
+/* Top navigation bar → floating capsule */
+.app-shell[data-mobile-dock="true"] .topbar { margin: calc(var(--safe-top, 0px) + 6px) 8px 0; border-radius: 28px; border: 1px solid var(--color-accent); box-shadow: 0 0 18px var(--color-accent-wash), inset 0 0 12px var(--color-accent-wash); background: color-mix(in srgb, var(--color-surface) 82%, transparent); }
+
+/* Left rail */
+.mobile-dock__rail { position: fixed; left: 6px; top: calc(var(--safe-top, 0px) + 78px); bottom: calc(var(--safe-bottom, 0px) + 150px); z-index: 30; width: var(--dock-rail-w); display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 4px; overflow-y: auto; scrollbar-width: none; border-radius: 30px; border: 1px solid var(--color-accent); background: color-mix(in srgb, var(--color-surface) 88%, transparent); box-shadow: 0 0 18px var(--color-accent-wash); }
+.mobile-dock__rail::-webkit-scrollbar { display: none; }
+.mobile-dock__services { display: grid; place-items: center; padding-bottom: 6px; }
+.mobile-dock__rail-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 18px; color: var(--color-text-muted); font-size: 0.64rem; text-decoration: none; }
+.mobile-dock__rail-item svg { width: 22px; height: 22px; }
+.mobile-dock__rail-item.is-active { color: #fff; background: var(--color-accent); box-shadow: 0 0 14px var(--color-accent-wash); }
+.mobile-dock__rail-divider { width: 70%; margin: 4px auto; border: 0; height: 1px; background: var(--color-border-strong); }
+
+/* Bottom: Global Playback and tab navigation merged into ONE capsule, with a divider between them */
+.mobile-dock__bottom { margin: 6px 8px calc(var(--safe-bottom, 0px) + 6px); border-radius: 28px; border: 1px solid var(--color-accent); background: color-mix(in srgb, var(--color-surface) 88%, transparent); box-shadow: 0 0 18px var(--color-accent-wash), inset 0 0 12px var(--color-accent-wash); overflow: hidden; }
+.mobile-dock__bottom .global-bar, .mobile-dock__bottom .mobile-nav { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.mobile-dock__divider { display: none; height: 1px; margin: 0 14px; border: 0; background: linear-gradient(90deg, transparent, var(--color-accent), transparent); }
+.mobile-dock__bottom .global-bar + .mobile-dock__divider { display: block; }
+
+/* 3 s inactivity fade — controls only ever fade (opacity), they never move or resize, so nothing reflows and nothing is half-clickable. */
+.app-shell[data-mobile-dock="true"] .topbar, .mobile-dock__rail, .mobile-dock__bottom { transition: opacity 0.35s var(--ease-standard), transform 0.35s var(--ease-standard); }
+/*dock navigation dock in mobile visibility and fix*/
+.app-shell[data-mobile-dock="true"] .topbar { z-index: 12;}
+.app-shell[data-mobile-dock="true"] .mobile-dock__rail {height: fit-content; top: 22%; z-index: 12;}
+.app-shell[data-mobile-dock="true"] .mobile-dock__bottom {position: fixed; bottom: 0; left: -8px; width: 100%; z-index: 12;} 
+.app-shell[data-dock-hidden="true"] .topbar, .app-shell[data-dock-hidden="true"] .mobile-dock__rail, .app-shell[data-dock-hidden="true"] .mobile-dock__bottom { opacity: 0; pointer-events: none; }
+.app-shell[data-dock-hidden="true"] .topbar { transform: translateY(-8px); }
+.app-shell[data-dock-hidden="true"] .mobile-dock__rail { transform: translateX(-8px); }
+.app-shell[data-dock-hidden="true"] .mobile-dock__bottom { transform: translateY(8px); }
+
+/* Reveal zones — thin strips along the screen edges, only active while the controls are hidden (so they never block normal touches). */
+.mobile-dock__zone { position: fixed; z-index: 29; display: none; background: transparent; }
+.app-shell[data-dock-hidden="true"] .mobile-dock__zone { display: block; }
+.mobile-dock__zone[data-edge="top"] { left: 0; right: 0; top: 0; height: calc(var(--safe-top, 0px) + 28px); }
+.mobile-dock__zone[data-edge="bottom"] { left: 0; right: 0; bottom: 0; height: calc(var(--safe-bottom, 0px) + 36px); }
+.mobile-dock__zone[data-edge="left"] { left: 0; top: 30%; bottom: 20%; width: 18px; }
+@media (prefers-reduced-motion: reduce) { .app-shell[data-mobile-dock="true"] .topbar, .mobile-dock__rail, .mobile-dock__bottom { transition: none; } }
