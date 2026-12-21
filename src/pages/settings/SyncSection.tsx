@@ -18,7 +18,7 @@ const MODES: { id: TransferMode; label: string; hint: string }[] = [
 
 /** FEAT-12 (Music Portable Sync) + FEAT-14 (copy vs buffered stream). Optional: BlackMusic is a full local player without it. */
 export function SyncSection() {
-  const { user } = useAuth();
+  const { user, sessionState } = useAuth();
   const { push } = useNotifications();
   const [enabled, setEnabled] = useSharedSetting<boolean>("sync.enabled", false);
   const [mode, setMode] = useSharedSetting<TransferMode>("sync.transferMode", "auto");
@@ -39,6 +39,8 @@ export function SyncSection() {
   }, [mode]);
 
   const onToggle = (on: boolean) => {
+    // An offline-restored session has not been verified by the server this run — don't start cloud sync on it.
+    if (on && user && sessionState !== "verified") { push("You're offline", "Sync needs a verified sign-in. It will be available once you're back online and BlackMusic has re-checked your account."); return; }
     if (on && !user) { push("Sign in first", "Sync uses your BlackMusic account. Sign in from the account menu, then turn sync on."); return; }
     setSyncEnabled(on);
     setEnabled(on);
