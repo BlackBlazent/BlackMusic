@@ -26,3 +26,13 @@
 .pers__model small { color: var(--color-text-faint); }
 .pers__progress { width: 120px; height: 6px; border-radius: 3px; background: var(--color-border); overflow: hidden; }
 .pers__progress span { display: block; height: 100%; background: var(--color-accent); transition: width 0.3s; }
+
+/* 3.1.0 (21.2): Speech Models rows — description, size and status are visible, not hidden in a tooltip. */
+.pers__model { align-items: flex-start; }
+.pers__model label { align-items: flex-start; flex: 1; min-width: 0; }
+.pers__model-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pers__model-desc { color: var(--color-text-muted); }
+.pers__model-error { color: var(--color-danger, #ff5a5f); }
+.pers__model[data-state="error"] .pers__model-meta { color: var(--color-danger, #ff5a5f); }
+.pers__model-actions { display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; }
+.pers__chip:disabled { opacity: 0.5; cursor: not-allowed; }
