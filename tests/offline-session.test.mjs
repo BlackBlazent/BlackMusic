@@ -1,0 +1,16 @@
+import * as m from "../.build/offlineSession.mjs"; import assert from "node:assert/strict";
+const mem = () => { const s = {}; return { getItem:k=>s[k]??null, setItem:(k,v)=>{s[k]=v}, removeItem:k=>{delete s[k]} }; };
+const st = mem(); const u = {id:"u1",email:"a@b.c",fullName:"A",avatarUrl:null,provider:"google",access_token:"SECRET"};
+m.saveMarker(u, 1000, st); const raw = st.getItem(m.OFFLINE_MARKER_KEY); assert.ok(!raw.includes("SECRET")); assert.ok(!/token|password/i.test(raw));
+const mk = m.loadMarker(st); assert.equal(mk.user.id,"u1"); assert.equal(mk.lastVerifiedAt,1000);
+const now = 1000 + 86400000;
+assert.equal(m.decideStartup({hasSession:true,error:null,online:true,marker:mk,now}).kind,"verified");
+assert.equal(m.decideStartup({hasSession:false,error:null,online:false,marker:mk,now}).kind,"offline-restored");
+assert.equal(m.decideStartup({hasSession:false,error:{name:"AuthRetryableFetchError",message:"Failed to fetch"},online:true,marker:mk,now}).kind,"offline-restored");
+const r = m.decideStartup({hasSession:false,error:null,online:true,marker:mk,now}); assert.equal(r.kind,"signed-out"); assert.equal(r.expired,true);
+assert.equal(m.decideStartup({hasSession:false,error:null,online:true,marker:null,now}).expired,false);
+assert.equal(m.decideStartup({hasSession:false,error:null,online:false,marker:mk,now:1000+m.MAX_OFFLINE_AGE_MS+5}).kind,"signed-out");
+assert.equal(m.isSessionRevoked({status:400,message:"Invalid Refresh Token: Refresh Token Not Found"}),true);
+assert.equal(m.isSessionRevoked({name:"AuthRetryableFetchError",status:0}),false); assert.equal(m.isNetworkError({message:"TypeError: Failed to fetch"}),true);
+m.clearMarker(st); assert.equal(m.loadMarker(st),null); st.setItem(m.OFFLINE_MARKER_KEY,"{bad"); assert.equal(m.loadMarker(st),null);
+console.log("offline session tests passed");
