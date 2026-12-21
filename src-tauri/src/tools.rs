@@ -9,6 +9,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -58,7 +59,7 @@ fn is_real(p: &Path) -> bool {
 }
 
 /// (path, source) — `source` is "imported" | "bundled" | "system".
-fn locate(app: &AppHandle, tool: &str) -> (PathBuf, &'static str) {
+pub(crate) fn locate(app: &AppHandle, tool: &str) -> (PathBuf, &'static str) {
     if let Ok(dir) = app_dir(app, "tools") {
         let p = dir.join(exe_name(tool));
         if is_real(&p) { return (p, "imported"); }
@@ -89,7 +90,7 @@ fn run(path: &Path, args: &[String]) -> Result<CmdOutput, String> {
 pub async fn ytdlp_run(app: AppHandle, args: Vec<String>) -> Result<CmdOutput, String> {
     let (path, _) = locate(&app, "yt-dlp");
     tauri::async_runtime::spawn_blocking(move || {
-        run(&path, &args).map_err(|e| format!("yt-dlp isn't available ({e}). Import it in Settings → Plugins & Tools."))
+        run(&path, &args).map_err(|e| format!("Finding available media isn't set up ({e}). Check Settings → Plug-ins & Tools."))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -99,6 +100,7 @@ pub async fn ytdlp_run(app: AppHandle, args: Vec<String>) -> Result<CmdOutput, S
 /// answers with a clear message. (Hiding the button is not enough for store review; the code itself is excluded from the build.)
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[tauri::command]
+// Mobile stub: keeps the same command signature as the desktop runner so the front end never hits "command not found"; args are unused here.
 #[allow(unused_variables)]
 pub async fn ytdlp_run(args: Vec<String>) -> Result<CmdOutput, String> {
     Err("This desktop tool is not part of the mobile app. Video search and playback use the YouTube API instead.".into())
@@ -207,6 +209,45 @@ pub struct ModelInfo {
     pub installed: bool,
     pub bundled: bool,
     pub english_only: bool,
+    /// 3.1.0 (21.2): size on disk of the model that is actually in use, when it can be measured.
+    pub installed_bytes: Option<u64>,
+    /// 3.1.0 (21.3): a file with this model's name exists but is incomplete / not a whisper.cpp model — shown as an error, never as installed.
+    pub corrupt: bool,
+    /// 3.1.0 (21.2): a transcription is running with this model right now — it can't be removed until it finishes.
+    pub in_use: bool,
+    /// 3.1.0 (21.2): a download of this model is in progress.
+    pub downloading: bool,
+}
+
+/// Model currently opened by a running transcription (desktop). Removal is refused while it is set.
+static ACTIVE_MODEL: Mutex<Option<String>> = Mutex::new(None);
+/// Downloads in progress: (model id, cancel requested).
+static DOWNLOADS: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
+
+fn model_in_use(id: &str) -> bool {
+    ACTIVE_MODEL.lock().map(|g| g.as_deref() == Some(id)).unwrap_or(false)
+}
+fn model_downloading(id: &str) -> bool {
+    DOWNLOADS.lock().map(|g| g.iter().any(|(m, _)| m == id)).unwrap_or(false)
+}
+
+/// Registers a download for its lifetime; the entry is removed on every exit path (success, error, cancel).
+struct DownloadGuard(String);
+impl DownloadGuard {
+    fn start(id: &str) -> Option<DownloadGuard> {
+        let mut g = DOWNLOADS.lock().ok()?;
+        if g.iter().any(|(m, _)| m == id) { return None; }
+        g.push((id.to_string(), false));
+        Some(DownloadGuard(id.to_string()))
+    }
+    fn cancelled(&self) -> bool {
+        DOWNLOADS.lock().map(|g| g.iter().any(|(m, c)| *m == self.0 && *c)).unwrap_or(false)
+    }
+}
+impl Drop for DownloadGuard {
+    fn drop(&mut self) {
+        if let Ok(mut g) = DOWNLOADS.lock() { g.retain(|(m, _)| *m != self.0); }
+    }
 }
 
 const MODELS: &[(&str, u32)] = &[
@@ -216,17 +257,24 @@ const MODELS: &[(&str, u32)] = &[
 
 fn model_file(id: &str) -> String { format!("ggml-{id}.bin") }
 
+/// 3.1.0 (21.3): discovery is separate from packaging — a model bundled with the installer is found here only when it is present AND valid;
+/// a lightweight build simply has none, and that is a normal state (the user downloads one in Settings).
 fn bundled_model(app: &AppHandle, id: &str) -> Option<PathBuf> {
     let res = app.path().resource_dir().ok()?;
     [res.join("resources").join("models").join(model_file(id)), res.join("models").join(model_file(id))]
         .into_iter()
-        .find(|p| is_real(p))
+        .find(|p| is_real(p) && model_looks_valid(p))
+}
+
+/// The user-managed copy (writable app-data folder, filled by the Settings downloader / import).
+fn managed_model_file(app: &AppHandle, id: &str) -> Option<PathBuf> {
+    let p = app_dir(app, "models").ok()?.join(model_file(id));
+    if p.is_file() { Some(p) } else { None }
 }
 
 fn model_path(app: &AppHandle, id: &str) -> Option<PathBuf> {
-    if let Ok(dir) = app_dir(app, "models") {
-        let p = dir.join(model_file(id));
-        if is_real(&p) { return Some(p); }
+    if let Some(p) = managed_model_file(app, id) {
+        if is_real(&p) && model_looks_valid(&p) { return Some(p); }
     }
     bundled_model(app, id)
 }
@@ -235,13 +283,22 @@ fn model_path(app: &AppHandle, id: &str) -> Option<PathBuf> {
 pub fn whisper_list_models(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
     Ok(MODELS
         .iter()
-        .map(|(id, mb)| ModelInfo {
-            id: id.to_string(),
-            file: model_file(id),
-            approx_mb: *mb,
-            installed: model_path(&app, id).is_some(),
-            bundled: bundled_model(&app, id).is_some(),
-            english_only: id.ends_with(".en"),
+        .map(|(id, mb)| {
+            let path = model_path(&app, id);
+            // A same-named managed file that is NOT usable (and no good copy elsewhere) is reported as damaged, never as installed.
+            let corrupt = path.is_none() && managed_model_file(&app, id).is_some();
+            ModelInfo {
+                id: id.to_string(),
+                file: model_file(id),
+                approx_mb: *mb,
+                installed: path.is_some(),
+                bundled: bundled_model(&app, id).is_some(),
+                english_only: id.ends_with(".en"),
+                installed_bytes: path.as_ref().and_then(|p| fs::metadata(p).ok()).map(|m| m.len()),
+                corrupt,
+                in_use: model_in_use(id),
+                downloading: model_downloading(id),
+            }
         })
         .collect())
 }
@@ -251,6 +308,12 @@ pub fn whisper_list_models(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
 pub async fn whisper_download_model(app: AppHandle, id: String) -> Result<(), String> {
     use futures_util::StreamExt;
     if !MODELS.iter().any(|(m, _)| *m == id) { return Err("Unknown model.".into()); }
+    // 21.6 (7): never download a second copy of a model that is already installed and valid.
+    if model_path(&app, &id).is_some() {
+        let _ = app.emit("whisper:progress", json!({ "id": id, "downloaded": 0, "total": 0, "done": true }));
+        return Ok(());
+    }
+    let dl = DownloadGuard::start(&id).ok_or("That model is already downloading.")?;
     let dir = app_dir(&app, "models")?;
     let final_path = dir.join(model_file(&id));
     let part_path = dir.join(format!("{}.part", model_file(&id)));
@@ -265,6 +328,11 @@ pub async fn whisper_download_model(app: AppHandle, id: String) -> Result<(), St
     let mut done: u64 = 0;
     let mut last_emit: u64 = 0;
     while let Some(chunk) = stream.next().await {
+        if dl.cancelled() {
+            drop(file);
+            let _ = fs::remove_file(&part_path);
+            return Err("Download cancelled.".into());
+        }
         let chunk = chunk.map_err(|e| { let _ = fs::remove_file(&part_path); format!("Download interrupted: {e}") })?;
         file.write_all(&chunk).map_err(|e| e.to_string())?;
         done += chunk.len() as u64;
@@ -306,9 +374,25 @@ pub fn whisper_import_model(app: AppHandle, source_path: String) -> Result<Strin
 
 #[tauri::command]
 pub fn whisper_delete_model(app: AppHandle, id: String) -> Result<(), String> {
-    let p = app_dir(&app, "models")?.join(model_file(&id));
+    if !MODELS.iter().any(|(m, _)| *m == id) { return Err("Unknown model.".into()); }
+    // 21.2: removal must never pull a model out from under a running transcription or an unfinished download.
+    if model_in_use(&id) { return Err(format!("The “{id}” model is being used by a transcription right now. Remove it after that finishes.")); }
+    if model_downloading(&id) { return Err(format!("The “{id}” model is downloading. Cancel the download first.")); }
+    // 21.6: only this model's managed files (the file and any leftover partial download) — nothing else.
+    let dir = app_dir(&app, "models")?;
+    let p = dir.join(model_file(&id));
     if p.exists() { fs::remove_file(p).map_err(|e| e.to_string())?; }
+    let part = dir.join(format!("{}.part", model_file(&id)));
+    if part.exists() { let _ = fs::remove_file(part); }
     Ok(())
+}
+
+/// 3.1.0 (21.2): stop an in-progress model download; the partial file is discarded and any installed copy is left alone.
+#[tauri::command]
+pub fn whisper_cancel_download(id: String) {
+    if let Ok(mut g) = DOWNLOADS.lock() {
+        for (m, c) in g.iter_mut() { if *m == id { *c = true; } }
+    }
 }
 
 #[derive(Serialize)]
@@ -321,11 +405,15 @@ pub struct Segment {
 // ------------------------------------------------------------------------------- whisper execution --
 
 /// Only one transcription at a time (the model is hundreds of MB of RAM; a second click must not start a second run).
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 static WHISPER_BUSY: AtomicBool = AtomicBool::new(false);
 static WHISPER_CANCEL: AtomicBool = AtomicBool::new(false);
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const WHISPER_TIMEOUT: Duration = Duration::from_secs(45 * 60);
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 struct BusyGuard;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 impl BusyGuard {
     fn acquire() -> Option<BusyGuard> {
         WHISPER_BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).ok().map(|_| {
@@ -334,8 +422,12 @@ impl BusyGuard {
         })
     }
 }
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 impl Drop for BusyGuard {
-    fn drop(&mut self) { WHISPER_BUSY.store(false, Ordering::SeqCst); }
+    fn drop(&mut self) {
+        if let Ok(mut g) = ACTIVE_MODEL.lock() { *g = None; }
+        WHISPER_BUSY.store(false, Ordering::SeqCst);
+    }
 }
 
 enum RunFail {
@@ -410,19 +502,20 @@ fn whisper_lib_dirs(app: &AppHandle, cli: &Path) -> Vec<PathBuf> {
 /// A shared (DLL) build of whisper-cli is ~0.5 MB; a static build is several MB. Catch "DLL build without its DLLs" up front.
 fn whisper_preflight_cli(cli: &Path, libs: &[PathBuf]) -> Option<String> {
     if !is_real(cli) {
-        return Some("whisper-cli isn't bundled in this build. Import it in Settings → Plugins & Tools, or run `pnpm sidecars:whisper`.".into());
+        return Some("Generating lyrics isn't set up in this build. Check Settings → Plug-ins & Tools.".into());
     }
     if cfg!(windows) {
         let size = fs::metadata(cli).map(|m| m.len()).unwrap_or(0);
         let has_whisper_dll = libs.iter().any(|d| is_real(&d.join("whisper.dll")));
         if size < 1_500_000 && !has_whisper_dll {
-            return Some("This whisper-cli is a shared build that needs whisper.dll and ggml*.dll next to it, and they weren't found. Use a static build (`pnpm sidecars:whisper`) or keep the DLLs with the app.".into());
+            return Some("Lyrics generation is missing some of its supporting files. Reinstall the app, or check Settings → Plug-ins & Tools.".into());
         }
     }
     None
 }
 
 /// Strip anything that identifies the machine/user from text we hand to the UI.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn sanitize(app: &AppHandle, text: &str) -> String {
     let mut t = text.to_string();
     for p in [app.path().home_dir().ok(), app.path().app_data_dir().ok()].into_iter().flatten() {
@@ -442,22 +535,22 @@ fn describe_exit(code: i32, stderr: &str, stdout: &str) -> String {
         0xC000_007B => Some("whisper-cli couldn't start: it (or one of its DLLs) is built for a different CPU architecture."),
         0xC000_0139 | 0xC000_0142 => Some("whisper-cli couldn't start: a bundled DLL is the wrong version."),
         0xC000_001D => Some("whisper-cli crashed: this CPU lacks an instruction the binary was built for. Import a build compiled for your CPU."),
-        0xC000_0005 | 0xC000_0409 => Some("whisper-cli crashed while running — the model file may be damaged. Delete and re-download it in Settings → Plugins & Tools."),
+        0xC000_0005 | 0xC000_0409 => Some("Lyrics generation crashed — the speech model file may be damaged. Delete and re-download it in Settings → Plug-ins & Tools."),
         _ => None,
     };
     match (known, detail.is_empty()) {
         (Some(k), true) => format!("{k} (exit {hex})"),
         (Some(k), false) => format!("{k} (exit {hex}) — {detail}"),
-        (None, false) => format!("whisper-cli exited with code {code} — {detail}"),
-        (None, true) if code < 0 => format!("whisper-cli was stopped by the system before finishing (exit {code}). It may have run out of memory — try a smaller model."),
-        (None, true) => format!("whisper-cli exited with code {code} and printed nothing. Run it from a terminal to see why."),
+        (None, false) => format!("Generating lyrics stopped unexpectedly (code {code}) — {detail}"),
+        (None, true) if code < 0 => format!("Generating lyrics was stopped by the system before it finished (code {code}). It may have run out of memory — try a smaller speech model in Settings → Plug-ins & Tools."),
+        (None, true) => format!("Generating lyrics ended without a result (code {code}). Check the speech model in Settings → Plug-ins & Tools."),
     }
 }
 
 /// ggml models start with the magic "ggml" (little-endian "lmgg"); newer ones with "GGUF".
 fn model_looks_valid(p: &Path) -> bool {
     let mut magic = [0u8; 4];
-    fs::File::open(p).and_then(|mut f| f.read_exact(&mut magic)).is_ok() && (&magic == b"lmgg" || &magic == b"ggml" || &magic == b"GGUF")
+    fs::File::open(p).and_then(|mut f| f.read_exact(&mut magic)).is_ok() && (&magic == b"lmgg" || &magic == b"ggml" || &magic == b"ggjt" || &magic == b"GGUF")
 }
 
 #[tauri::command]
@@ -471,9 +564,9 @@ pub fn whisper_cancel() {
 /// 3.0.0: absolute path of an installed, valid model — lets the mobile native whisper bridge open it. Errors say what to do.
 #[tauri::command]
 pub async fn whisper_model_path(app: AppHandle, id: String) -> Result<String, String> {
-    let path = model_path(&app, &id).ok_or_else(|| format!("The “{id}” model isn't installed. Download it in Settings → Plugins & Tools."))?;
+    let path = model_path(&app, &id).ok_or_else(|| format!("The “{id}” model isn't installed. Download it in Settings → Plug-ins & Tools."))?;
     if !model_looks_valid(&path) {
-        return Err(format!("The “{id}” model file is damaged. Delete it and download it again in Settings → Plugins & Tools."));
+        return Err(format!("The “{id}” model file is damaged. Delete it and download it again in Settings → Plug-ins & Tools."));
     }
     Ok(path.to_string_lossy().into_owned())
 }
@@ -487,9 +580,10 @@ pub async fn whisper_transcribe(app: AppHandle, audio_path: String, model_id: St
     if !Path::new(&audio_path).is_file() {
         return Err("The audio file couldn't be found. It may have been moved, renamed or sit on a disconnected drive.".into());
     }
-    let model = model_path(&app, &model_id).ok_or_else(|| format!("The “{model_id}” model isn't installed. Download or import it in Settings → Plugins & Tools."))?;
+    let model = model_path(&app, &model_id).ok_or_else(|| format!("The “{model_id}” model isn't installed. Download or import it in Settings → Plug-ins & Tools."))?;
+    if let Ok(mut g) = ACTIVE_MODEL.lock() { *g = Some(model_id.clone()); } // cleared by the guard's Drop
     if !model_looks_valid(&model) {
-        return Err(format!("The “{model_id}” model file is damaged or isn't a whisper.cpp model. Delete it and download it again in Settings → Plugins & Tools."));
+        return Err(format!("The “{model_id}” model file is damaged or isn't a valid speech model. Remove it and download it again in Settings → Plug-ins & Tools."));
     }
     let (cli, _) = locate(&app, "whisper-cli");
     let libs = whisper_lib_dirs(&app, &cli);
@@ -518,7 +612,7 @@ pub async fn whisper_transcribe(app: AppHandle, audio_path: String, model_id: St
             Ok(o) => o,
             Err(RunFail::Cancelled) => return Err("Transcription was cancelled.".into()),
             Err(RunFail::TimedOut) => return Err("Transcription took longer than 45 minutes and was stopped. Try a smaller model.".into()),
-            Err(RunFail::Spawn(e)) => return Err(format!("whisper-cli couldn't be started ({}). Import it in Settings → Plugins & Tools.", sanitize(&app2, &e))),
+            Err(RunFail::Spawn(e)) => return Err(format!("Generating lyrics couldn't be started ({}). Check Settings → Plug-ins & Tools.", sanitize(&app2, &e))),
         };
         #[cfg(debug_assertions)]
         eprintln!("[whisper] exit={} stdout={:?} stderr={:?}", out.code, out.stdout.chars().take(600).collect::<String>(), out.stderr.chars().take(600).collect::<String>());
@@ -553,6 +647,7 @@ pub async fn whisper_transcribe(app: AppHandle, audio_path: String, model_id: St
 /// (src/lib/whisper.ts -> window.BMNative), so no process-spawning transcription code is compiled into mobile builds.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[tauri::command]
+// Mobile stub: same signature as the desktop runner (transcription uses the native speech library there); the arguments are intentionally unused.
 #[allow(unused_variables)]
 pub async fn whisper_transcribe(audio_path: String, model_id: String, language: Option<String>, translate: bool) -> Result<Vec<Segment>, String> {
     Err("On mobile, transcription runs through the built-in speech library, not this desktop runner.".into())
@@ -563,7 +658,7 @@ pub async fn whisper_transcribe(audio_path: String, model_id: String, language: 
 #[tauri::command]
 pub async fn ffmpeg_run(app: AppHandle, args: Vec<String>) -> Result<CmdOutput, String> {
     let (path, _) = locate(&app, "ffmpeg");
-    tauri::async_runtime::spawn_blocking(move || run(&path, &args).map_err(|_| "ffmpeg isn't installed. Import it in Settings → Plugins & Tools, or install it on your PATH.".to_string()))
+    tauri::async_runtime::spawn_blocking(move || run(&path, &args).map_err(|_| "ffmpeg isn't installed. Import it in Settings → Plug-ins & Tools, or install it on your PATH.".to_string()))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -572,6 +667,7 @@ pub async fn ffmpeg_run(app: AppHandle, args: Vec<String>) -> Result<CmdOutput, 
 /// answers with a clear message. (Hiding the button is not enough for store review; the code itself is excluded from the build.)
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[tauri::command]
+// Mobile stub: same signature as the desktop runner (conversion uses the native FFmpeg add-on there); args are intentionally unused.
 #[allow(unused_variables)]
 pub async fn ffmpeg_run(args: Vec<String>) -> Result<CmdOutput, String> {
     Err("On mobile, audio conversion uses the built-in FFmpeg add-on, not this desktop runner.".into())
