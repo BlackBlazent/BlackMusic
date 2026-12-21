@@ -98,3 +98,6 @@
 .notifications-popover__item[data-actionable="true"] { cursor: pointer; }
 .notifications-popover__item[data-actionable="true"]:hover { background: var(--color-hover); }
 .notifications-popover__item[data-actionable="true"] .notifications-popover__item-time { color: var(--color-accent); }
+
+.notifications-popover__action { align-self: flex-start; margin: var(--space-2) 0 var(--space-1); padding: 4px 12px; border-radius: 999px; border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); font-size: 12px; font-weight: 600; }
+.notifications-popover__action:hover { background: var(--color-accent); color: #fff; }
