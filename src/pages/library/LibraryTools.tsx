@@ -10,12 +10,14 @@ import { useT } from "@/lib/i18n";
 import { FILENAME_PATTERNS, guessTagsFromFilename, writeMetadata, type MetadataPatch } from "@/lib/library/metadataEditor";
 import { mbLookupBest } from "@/lib/services/musicbrainzClient";
 import { formatDuration } from "@/lib/formatDuration";
+import { PlayIcon } from "@/app/layout/icons";
 import { isMobileOs } from "@/lib/useIsMobile";
 import type { Track } from "@/lib/types";
 import "./LibraryTools.css";
 
 import { conversionOutputDir, ffmpegRun, ffmpegSupported } from "@/lib/ffmpeg";
 import { NativeAddonMissing } from "@/lib/mobileNative";
+import { BmIcon } from "@/app/components/BmIcon";
 
 type ToolId = "bitrate" | "duplicates" | "memory" | "converter" | "organizer" | "mood" | "batch" | "smart";
 const DAY = 86_400_000;
@@ -260,7 +262,7 @@ function MemoryLane({ onClose }: { onClose: () => void }) {
   }, [events, tracks]);
   const old = useMemo(() => [...tracks].sort((a, b) => a.addedAt - b.addedAt).slice(0, 50), [tracks]);
   const Row = ({ title, list }: { title: string; list: Track[] }) => list.length === 0 ? null : (
-    <button type="button" className="lib-tool__row" onClick={() => playTrack(list[0], list)}><strong>{title}</strong><small>{list.length} tracks ▶</small></button>
+    <button type="button" className="lib-tool__row" onClick={() => playTrack(list[0], list)}><strong>{title}</strong><small>{list.length} tracks<PlayIcon width={12} height={12} aria-hidden="true" /></small></button>
   );
   return (
     <Window id="memory" title="Memory Lane" onClose={onClose} width={480}>
@@ -299,7 +301,7 @@ function MoodTuner({ onClose }: { onClose: () => void }) {
       <label className="lib-tool__field">Queue length: {length}<input type="range" min={5} max={60} value={length} onChange={(e) => setLength(Number(e.target.value))} /></label>
       <p className="lib-tool__note">{queue.length} matching tracks{queue.length === 0 ? " — tag some genres with Edit metadata, then rescan." : ""}</p>
       <div className="lib-tool__chips">
-        <button type="button" disabled={queue.length === 0} onClick={() => playTrack(queue[0], queue)}>▶ Play</button>
+        <button type="button" disabled={queue.length === 0} onClick={() => playTrack(queue[0], queue)}><PlayIcon width={14} height={14} aria-hidden="true" /> Play</button>
         <button type="button" disabled={queue.length === 0} onClick={() => { const p = createPlaylist(`${MOODS[mood].label} mix`, "Made with Mood Tuner", null); addTracks(p.id, queue.map((x) => x.id)); push("Playlist created", `“${p.name}” with ${queue.length} tracks.`); }}>Save as playlist</button>
       </div>
     </Window>
@@ -519,7 +521,7 @@ export function SmartPlaylists() {
       <div className="smart-playlists__grid">
         {lists.map((l) => (
           <button key={l.id} type="button" className="smart-playlists__tile" onClick={() => setOpenId(l.id)}>
-            <span>⚡</span><strong>{l.name}</strong><small>{evaluate(l.rule).length} tracks · updates itself</small>
+            <span aria-hidden="true"><BmIcon name="bolt" size={16} /></span><strong>{l.name}</strong><small>{evaluate(l.rule).length} tracks · updates itself</small>
           </button>
         ))}
         {lists.length === 0 && <p className="lib-tool__note">Smart playlists fill themselves from rules — “most skipped”, “never played”, “longer than 6 minutes”…</p>}
@@ -535,7 +537,7 @@ export function SmartPlaylists() {
       {active && (
         <Window id="smart-open" title={`⚡ ${active.name}`} onClose={() => setOpenId(null)} width={520}>
           <div className="lib-tool__chips">
-            <button type="button" disabled={activeTracks.length === 0} onClick={() => playTrack(activeTracks[0], activeTracks)}>▶ Play all</button>
+            <button type="button" disabled={activeTracks.length === 0} onClick={() => playTrack(activeTracks[0], activeTracks)}><PlayIcon width={14} height={14} aria-hidden="true" /> Play all</button>
             <button type="button" onClick={() => { setLists((a) => a.filter((l) => l.id !== active.id)); setOpenId(null); }}>Delete</button>
           </div>
           <div className="lib-tool__list lib-tool__list--tall">
