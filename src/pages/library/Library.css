@@ -25,19 +25,24 @@
 }
 .library-page__tabs::-webkit-scrollbar { display: none; }
 
+/* 3.1.0 (Part III): pill chips, as in the reference prototype — selected = filled accent, others = hairline-bordered raised pills. */
 .library-page__tabs button {
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: 6px 14px;
-  border-bottom: 2px solid transparent;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-raised);
   font-size: 13px;
   white-space: nowrap;
   color: var(--color-text-muted);
 }
+.library-page__tabs button:hover:not([aria-selected="true"]) { color: var(--color-text); border-color: var(--color-border-strong); }
 
 .library-page__tabs button[aria-selected="true"] {
-  color: var(--color-text);
-  border-bottom-color: var(--color-accent);
+  color: #fff;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   font-weight: 600;
 }
 
