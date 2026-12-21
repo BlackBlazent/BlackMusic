@@ -1,7 +1,7 @@
 name: BlackMusic Mobile
 
-# Android builds fine on your Windows machine (`pnpm tauri:android`); this workflow builds iOS on a GitHub macOS runner
-# (iOS can't be built on Windows) and also produces an Android artifact for convenience.
+# Android builds fine on your Windows machine (`pnpm tauri:android`); this workflow produces an Android APK for convenience.
+# iOS builds here too, unsigned (owner decision — no Apple signing budget): a simulator build plus a best-effort unsigned device .ipa.
 on:
   workflow_dispatch:
   push:
@@ -14,10 +14,8 @@ env:
 
 jobs:
   ios:
-    name: iOS (unsigned archive / signed IPA when secrets exist)
+    name: iOS (unsigned)
     runs-on: macos-latest
-    env:
-      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -41,9 +39,8 @@ jobs:
       - name: Generate the Xcode project
         shell: bash
         env:
-          # `tauri ios init` refuses an empty team ("apple.development-team is empty"). Without the secret, a placeholder team lets
-          # it generate the project for the unsigned simulator build below; a real secret is used as-is.
-          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM || '0000000000' }}
+          # `tauri ios init` refuses an empty team. No Apple account is used here, so a fixed placeholder lets it generate the project.
+          APPLE_DEVELOPMENT_TEAM: "0000000000"
         run: |
           set -o pipefail
           pnpm tauri ios init --ci 2>&1 | tee ios-init.log
@@ -54,24 +51,12 @@ jobs:
           node scripts/ios-post-init.mjs
           if command -v xcodegen >/dev/null 2>&1; then (cd src-tauri/gen/apple && xcodegen generate); else echo "xcodegen not found — the observer files were copied but the project was not regenerated"; fi
 
-      # FIX-06: the old job ran `tauri ios build --export-method debugging` even when APPLE_DEVELOPMENT_TEAM was empty. A
-      # device archive cannot be exported without a signing team, so it always ended in "exit code 1". Two honest paths now:
-      #   * secret present -> signed IPA for devices
-      #   * secret absent  -> compile-and-link check for the iOS simulator (no signing needed), so CI still proves the code builds
-      - name: Build iOS (signed IPA — device)
-        if: env.APPLE_DEVELOPMENT_TEAM != ''
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_SPOTIFY_CLIENT_ID: ${{ secrets.VITE_SPOTIFY_CLIENT_ID }}
-          VITE_LASTFM_API_KEY: ${{ secrets.VITE_LASTFM_API_KEY }}
-          VITE_GENIUS_ACCESS_TOKEN: ${{ secrets.VITE_GENIUS_ACCESS_TOKEN }}
-        run: |
-          set -o pipefail
-          pnpm tauri ios build --export-method debugging 2>&1 | tee ios-build.log
-
-      - name: Build iOS (unsigned simulator build — no team secret)
-        if: env.APPLE_DEVELOPMENT_TEAM == ''
+      # Owner decision: no Apple signing. Two outputs, neither needs an Apple account:
+      #  1. a simulator build (always — proves the code compiles and links for iOS);
+      #  2. an UNSIGNED device .ipa (best effort): Xcode is told not to sign via an xcconfig, the archive is packaged as Payload/*.app → .ipa.
+      #     iOS itself only runs apps that are signed, so this .ipa must be re-signed on-device by a sideloading tool (AltStore, Sideloadly, ...)
+      #     with a free Apple ID — Apple offers no "install anyway" like macOS does.
+      - name: Build iOS (simulator)
         env:
           APPLE_DEVELOPMENT_TEAM: "0000000000"
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -83,7 +68,35 @@ jobs:
           set -o pipefail
           pnpm tauri ios build --debug --target aarch64-sim 2>&1 | tee ios-build.log
 
-      # Always keep the logs: the first failing line in ios-build.log is the real cause of any red run.
+      - name: Build iOS (unsigned device archive → .ipa, best effort)
+        continue-on-error: true
+        env:
+          APPLE_DEVELOPMENT_TEAM: "0000000000"
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SPOTIFY_CLIENT_ID: ${{ secrets.VITE_SPOTIFY_CLIENT_ID }}
+          VITE_LASTFM_API_KEY: ${{ secrets.VITE_LASTFM_API_KEY }}
+          VITE_GENIUS_ACCESS_TOKEN: ${{ secrets.VITE_GENIUS_ACCESS_TOKEN }}
+        run: |
+          cat > "$RUNNER_TEMP/unsigned.xcconfig" <<'XC'
+          CODE_SIGNING_ALLOWED = NO
+          CODE_SIGNING_REQUIRED = NO
+          CODE_SIGN_IDENTITY =
+          DEVELOPMENT_TEAM =
+          XC
+          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/unsigned.xcconfig"
+          # The final "export" step of tauri needs a signature and is expected to fail; the .xcarchive is produced before it.
+          pnpm tauri ios build --export-method debugging 2>&1 | tee ios-device-build.log || true
+          app=$(find src-tauri/gen/apple -path "*.xcarchive/Products/Applications/*.app" -maxdepth 8 | head -n 1)
+          if [ -n "$app" ]; then
+            rm -rf ipa && mkdir -p ipa/Payload && cp -R "$app" ipa/Payload/
+            (cd ipa && zip -qr ../BlackMusic-unsigned.ipa Payload)
+            echo "Packaged unsigned IPA from $app"
+          else
+            echo "::warning title=Unsigned IPA not produced::no .xcarchive app was found; see ios-device-build.log. The simulator build above is still the compile check."
+          fi
+
+      # Always keep the logs: the first failing line in the build logs is the real cause of any red run.
       - name: Upload iOS logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -92,17 +105,18 @@ jobs:
           path: |
             ios-init.log
             ios-build.log
+            ios-device-build.log
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: blackmusic-ios
           path: |
-            src-tauri/gen/apple/build/**/*.ipa
+            BlackMusic-unsigned.ipa
             src-tauri/gen/apple/build/**/*.app
           if-no-files-found: warn
 
   android:
-    name: Android (APK/AAB)
+    name: Android (APK)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -134,7 +148,7 @@ jobs:
         shell: bash
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
       # Optional native add-ons (FFmpeg audio + whisper.cpp). Put them in native/ yourself, OR let this step fetch them:
       #   repository variable WHISPER_CPP_REF   e.g. v1.7.6            -> clones https://github.com/ggml-org/whisper.cpp at that tag
       #   repository variable FFMPEG_KIT_AAR_URL (direct https link to an LGPL "audio" FFmpegKit .aar you are allowed to use)
@@ -157,7 +171,7 @@ jobs:
       - run: node scripts/android-post-init.mjs
       - name: Build Android
         env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
         run: pnpm tauri android build --apk
       - uses: actions/upload-artifact@v4
         with:
