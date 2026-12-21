@@ -16,7 +16,7 @@ Speech-to-text needs **both** (FFmpeg prepares the audio, whisper reads it). The
 
 ### 2. whisper.cpp
 * `git clone --depth 1 --branch <tag> https://github.com/ggml-org/whisper.cpp native/android/whisper.cpp` (pick a release tag; test it).
-* The build script compiles it for Android with CMake (NDK 26, CMake 3.22.1 from the SDK Manager) and adds a small JNI layer. Models are **not** bundled (Google Play policy): users download them in **Settings → Plug-ins & Tools** from the official source over HTTPS; the app checks size and file signature before use and lets users delete them.
+* The build script compiles it for Android with CMake (NDK 27.0.12077973, CMake 3.22.1 from the SDK Manager) and adds a small JNI layer. Models are **not** bundled (Google Play policy): users download them in **Settings → Plug-ins & Tools** from the official source over HTTPS; the app checks size and file signature before use and lets users delete them.
 
 ## Build
 ```bash
