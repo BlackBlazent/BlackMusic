@@ -28,6 +28,7 @@ pub fn is_supported(path: &Path) -> bool {
 
 /// Keeps real, supported files; drops flags (`--foo`), `blackmusic://` deep links and unsupported formats.
 /// Uses `PathBuf` end to end — no shell, so spaces and non-ASCII names are safe.
+// Used on desktop (launch arguments / second-instance forwarding); unused in mobile builds, which have no command-line launch.
 #[allow(dead_code)]
 pub fn paths_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -46,11 +47,13 @@ pub fn paths_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<String> {
     out
 }
 
+// Used by the desktop open-with flow only (see paths_from_args).
 #[allow(dead_code)]
 pub fn filter_supported(paths: Vec<String>) -> Vec<String> {
     paths.into_iter().filter(|p| is_supported(Path::new(p))).collect()
 }
 
+// Used by the desktop open-with flow only (see paths_from_args).
 #[allow(dead_code)]
 pub fn dispatch(app: &AppHandle, paths: Vec<String>) {
     if paths.is_empty() {
