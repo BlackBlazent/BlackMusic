@@ -1,0 +1,28 @@
+.pv-section .pv-subhead { margin: var(--space-4) 0 var(--space-2); font-size: 0.95rem; color: var(--color-text-muted); }
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+.pv-tile { position: relative; display: flex; flex-direction: column; gap: var(--space-2); text-align: left; padding: 0; background: none; color: var(--color-text); border-radius: var(--radius-lg); }
+.pv-tile:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.pv-tile__meta { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
+.pv-tile__meta small { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.25; }
+.pv-tile__check { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 0.8rem; font-weight: 700; color: transparent; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.35); }
+.pv-tile[data-selected="true"] .pv-tile__check { color: #fff; background: var(--color-accent); border-color: var(--color-accent); }
+.pv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* The thumbnail: tokens come from the card's own data-* attributes / inline vars, so it renders with the real stylesheet. */
+.pv-card { position: relative; display: flex; flex-direction: column; gap: 7px; aspect-ratio: 4 / 5; padding: 9px; border-radius: var(--radius-lg); overflow: hidden; color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border-strong, var(--color-border)); transition: transform var(--duration-fast) var(--ease-standard); }
+.pv-tile:hover .pv-card { transform: translateY(-2px); }
+.pv-tile[data-selected="true"] .pv-card { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent); }
+.pv-card__pill { align-self: flex-start; padding: 2px 7px; border-radius: 999px; font-size: 0.55rem; font-weight: 700; letter-spacing: 0.14em; background: var(--color-surface-raised); color: var(--color-text-muted); }
+.pv-mini { flex: 1; display: grid; grid-template-columns: 22% 1fr; gap: 5px; min-height: 0; }
+.pv-mini__side { display: flex; flex-direction: column; gap: 4px; padding: 5px 3px; border-radius: var(--radius-sm); background: var(--color-surface); }
+.pv-mini__side i { height: 5px; border-radius: 2px; background: var(--color-text-faint); }
+.pv-mini__side i:first-child { background: var(--color-accent); }
+.pv-mini__main { display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: var(--radius-sm); background: var(--color-surface); min-width: 0; }
+.pv-mini__title { font-size: 0.7rem; color: var(--color-accent); letter-spacing: 0.02em; }
+.pv-mini__row { display: flex; align-items: center; gap: 4px; }
+.pv-mini__row u { width: 14px; height: 14px; border-radius: var(--radius-sm); background: var(--color-accent); flex-shrink: 0; }
+.pv-mini__row em { flex: 1; height: 5px; border-radius: 2px; background: var(--color-text-faint); opacity: 0.7; }
+.pv-mini__bar { margin-top: auto; height: 4px; border-radius: 2px; background: var(--color-border-strong, var(--color-border)); overflow: hidden; }
+.pv-mini__bar s { display: block; width: 55%; height: 100%; background: var(--color-accent); }
+.pv-card__cta { padding: 4px 6px; text-align: center; font-size: 0.5rem; font-weight: 700; letter-spacing: 0.16em; color: var(--color-accent); border: 1px solid var(--color-accent); border-radius: var(--radius-sm); }
+@media (prefers-reduced-motion: reduce) { .pv-card { transition: none; } .pv-tile:hover .pv-card { transform: none; } }
