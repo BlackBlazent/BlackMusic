@@ -3,6 +3,7 @@ import { FloatingWindow } from "@/app/components/FloatingWindow";
 import { useAudioFx } from "@/app/context/AudioFxContext";
 import { EQ_BANDS, eqIsFlat } from "@/lib/audio/audioEngine";
 import "./EqualizerWindow.css";
+import { BmIcon } from "@/app/components/BmIcon";
 
 const label = (hz: number) => (hz >= 1000 ? `${hz / 1000}k` : String(hz));
 
@@ -27,7 +28,7 @@ export function EqualizerWindow({ onClose }: { onClose: () => void }) {
           {fx.eqPresets.map((p) => (
             <span key={p.id} className="eq__preset" data-active={activePreset?.id === p.id}>
               <button type="button" role="radio" aria-checked={activePreset?.id === p.id} onClick={() => fx.setEq(p.gains)}>{p.name}</button>
-              {!p.builtIn && <button type="button" className="eq__x" aria-label={`Delete ${p.name}`} onClick={() => fx.deleteEqPreset(p.id)}>✕</button>}
+              {!p.builtIn && <button type="button" className="eq__x" aria-label={`Delete ${p.name}`} onClick={() => fx.deleteEqPreset(p.id)}><BmIcon name="close" size={12} /></button>}
             </span>
           ))}
           {!activePreset && <span className="eq__preset" data-active="true"><button type="button" disabled>Custom</button></span>}
