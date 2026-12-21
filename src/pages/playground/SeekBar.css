@@ -22,29 +22,6 @@
   flex: 1;
 }
 
-.seek-bar__track input[type="range"] {
-  width: 100%;
-  margin: 0;
-  background: linear-gradient(
-    to right,
-    var(--color-accent) var(--seek-progress, 0%),
-    var(--color-surface-raised) var(--seek-progress, 0%)
-  );
-  border-radius: 999px;
-  height: 4px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.seek-bar__track input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  cursor: pointer;
-}
-
 .seek-bar__preview {
   position: absolute;
   bottom: calc(100% + 8px);
