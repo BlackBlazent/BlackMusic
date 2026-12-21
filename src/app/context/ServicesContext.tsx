@@ -9,6 +9,7 @@ import {
 } from "@/lib/services/spotifyClient";
 import { getPreference, setPreference } from "@/lib/preferencesStore";
 import { isTauri } from "@/lib/platform";
+import { setYtdlpAccess, ytdlpAccessEnabled, ytdlpAccessSupported } from "@/lib/services/ytdlpAccess";
 import { useNotifications } from "./NotificationsContext";
 import { useAuth } from "./AuthContext";
 import { SERVICE_AUTH_SCOPES, isServiceReady } from "@/lib/services/serviceRegistry";
@@ -22,6 +23,8 @@ interface ServicesContextValue {
   connectedIds: Set<string>;
   setActiveService: (id: string) => void;
   connect: (id: string) => Promise<void>;
+  /** Desktop: use a service without its own API key (public sources) — switches the access setting on and connects. */
+  forceConnect: (id: string) => void;
   disconnect: (id: string) => void;
 }
 
@@ -115,6 +118,10 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     }
 
     if (id === "spotify") {
+      // 3.1.0 (desktop): signing in stays the way to use your own Spotify library; "Force access" is the alternative for people who don't want to / can't.
+      if (ytdlpAccessSupported() && !(await isSpotifyConnected())) {
+        push("Spotify sign-in", "Sign in to use your own Spotify library — or force access to continue without signing in (results come from public sources).", { kind: "force-service", serviceId: "spotify" });
+      }
       // 2.1.0: through the Supabase integration, not env-configured PKCE.
       // (The legacy env PKCE path is only used if VITE_SPOTIFY_CLIENT_ID is set.)
       if (!import.meta.env.VITE_SPOTIFY_CLIENT_ID) {
@@ -129,9 +136,26 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     // Every other service: it's connected once its API config exists (env key
     // or the user's own key from Settings) — see serviceRegistry.ts.
     if (!(await isServiceReady(id))) {
+      if (ytdlpAccessSupported()) {
+        if (ytdlpAccessEnabled()) {
+          // Smart fallback (3.1.0): no key → browse through public sources, automatically. As soon as a key is added, the service's own API takes over again.
+          persistConnected(new Set(connectedIds).add(id));
+          setActiveService(id);
+          return;
+        }
+        push(`${service.name} needs an API key`, `Add it in Settings → Service API keys — or force access to continue without one (results come from public sources).`, { kind: "force-service", serviceId: id });
+        return;
+      }
       push(`${service.name} needs an API key`, "Add it in Settings → Service API keys.");
       return;
     }
+    persistConnected(new Set(connectedIds).add(id));
+    setActiveService(id);
+  };
+
+  const forceConnect = (id: string) => {
+    if (!ytdlpAccessSupported()) return; // never on mobile
+    setYtdlpAccess({ enabled: true });
     persistConnected(new Set(connectedIds).add(id));
     setActiveService(id);
   };
@@ -145,7 +169,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ServicesContext.Provider value={{ activeServiceId, connectedIds, setActiveService, connect, disconnect }}>
+    <ServicesContext.Provider value={{ activeServiceId, connectedIds, setActiveService, connect, forceConnect, disconnect }}>
       {children}
     </ServicesContext.Provider>
   );
