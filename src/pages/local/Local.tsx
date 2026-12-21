@@ -29,6 +29,8 @@ import {
 } from "@/app/layout/icons";
 import type { Track } from "@/lib/types";
 import "./Local.css";
+import { useLocalTrackMenu } from "@/app/components/useTrackMenus";
+import { FallbackArt } from "@/app/components/FallbackArt";
 
 type SortKey = "title" | "artist" | "album" | "duration" | "custom";
 type SortDir = "asc" | "desc";
@@ -173,6 +175,13 @@ export function Local() {
   // Selection in the order it's shown on screen, so "Play selected" follows the list.
   const selectedTracks = useMemo(() => visibleTracks.filter((t) => selected.has(t.id)), [visibleTracks, selected]);
 
+  // 3.1.0 (Part X): right-click / long-press menu — Pin to First · Edit Metadata · Add to Playlist · Remove from List. Acts on the whole
+  // selection when the pressed row is part of a multi-selection.
+  const trackMenu = useLocalTrackMenu({
+    pins: [pinnedIds, setPinnedIds],
+    targets: (t) => (selectMode && selected.has(t.id) && selected.size > 1 ? selectedTracks : [t]),
+  });
+
   const playSelected = () => {
     if (selectedTracks.length === 0) return;
     playTrack(selectedTracks[0], selectedTracks);
@@ -246,6 +255,7 @@ export function Local() {
         key={track.id}
         className="local-page__row"
         role="row"
+        {...trackMenu.bindRow(track)}
         data-active={active}
         data-selected={isSelected}
         data-select-mode={selectMode}
@@ -271,7 +281,7 @@ export function Local() {
         <button type="button" className="local-page__play" onClick={() => onPlay(track)} aria-label={`Play ${track.title}`}>
           {viewStyle === "art" ? (
             <span className="local-page__thumb">
-              {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <PlaygroundIcon />}
+              {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <FallbackArt fallback={<PlaygroundIcon />} />}
               <span className="local-page__thumb-play">
                 <PlayIcon />
               </span>
@@ -500,7 +510,7 @@ export function Local() {
                 onClick={() => (selectMode ? toggleSelected(track.id) : onPlay(track))}
               >
                 <span className="local-page__card-art">
-                  {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <PlaygroundIcon />}
+                  {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <FallbackArt fallback={<PlaygroundIcon />} />}
                   {pinnedSet.has(track.id) && <PinIcon className="local-page__card-pin" />}
                 </span>
                 <span className="local-page__card-title">{track.title}</span>
@@ -539,6 +549,7 @@ export function Local() {
           ))}
         </div>
       )}
+      {trackMenu.elements}
     </div>
   );
 }
