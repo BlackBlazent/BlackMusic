@@ -22,7 +22,10 @@ const blank = (v: string, placeholder: string) => (v === placeholder ? "" : v);
  * 2.2.0: renders in the GLOBAL overlay layer as a draggable window (it used to disrupt the layout it was opened from),
  * and edits the full tag set: artwork, title, artist, album, album artist, year, genre, composer, lyrics, comments.
  */
-export function EditMetadataModal({ track, onClose }: { track: Track; onClose: () => void }) {
+/** 3.1.0: tags suggested by an extension (RavenSyntha). They only PRE-FILL this editor — nothing is written until the user presses Save. */
+export interface MetadataProposal { fields: { title?: string; artist?: string; album?: string; albumArtist?: string; genre?: string; year?: number; composer?: string }; source: string }
+
+export function EditMetadataModal({ track, onClose, proposal }: { track: Track; onClose: () => void; proposal?: MetadataProposal }) {
   const { updateTrack } = useLibrary();
   const { push } = useNotifications();
   const [tab, setTab] = useState<Tab>("details");
@@ -36,6 +39,7 @@ export function EditMetadataModal({ track, onClose }: { track: Track; onClose: (
     composer: track.composer ?? "",
     comment: track.comment ?? "",
     lyrics: "",
+    ...(proposal?.fields ?? {}),
   });
   // FEAT-09: Country and Mood live in the app's own store (never written into the audio file).
   const [extras, setExtras] = useState(() => ({ country: getTrackExtras(track.id).country ?? track.country ?? "", mood: getTrackExtras(track.id).mood ?? track.mood ?? "" }));
@@ -51,7 +55,7 @@ export function EditMetadataModal({ track, onClose }: { track: Track; onClose: (
   useEffect(() => {
     let cancelled = false;
     readFullTags(track.path)
-      .then((t) => !cancelled && setF((prev) => ({ ...prev, ...t, title: t.title || prev.title, artist: t.artist || prev.artist, album: t.album || prev.album })))
+      .then((t) => !cancelled && setF((prev) => ({ ...prev, ...t, title: t.title || prev.title, artist: t.artist || prev.artist, album: t.album || prev.album, ...(proposal?.fields ?? {}) })))
       .catch(() => undefined);
     return () => {
       cancelled = true;
@@ -89,21 +93,21 @@ export function EditMetadataModal({ track, onClose }: { track: Track; onClose: (
 
   const useCandidate = (url: string) => run("Downloading cover…", async () => setCoverPath(await downloadToTemp(url)));
 
-  const lookup = () => run("Looking up MusicBrainz…", async () => {
+  const lookup = () => run("Retrieving music information…", async () => {
     const m = await mbLookupBest(f.artist, f.title);
-    if (!m) throw new Error("MusicBrainz had no match.");
+    if (!m) throw new Error("No matching music information was found.");
     setF((prev) => ({ ...prev, album: prev.album || m.album || "", year: prev.year ?? m.year ?? null, genre: prev.genre || m.genre || "" }));
   });
 
   const fetchLyrics = () => run("Finding lyrics…", async () => {
     const doc = await lyricsManager.loadForTrack({ id: track.id, title: f.title, artist: f.artist, album: f.album, duration: track.duration, path: track.path });
-    if (!doc) throw new Error("No lyrics found online — try “Transcribe with whisper.cpp”, or type them in.");
+    if (!doc) throw new Error("No lyrics found — try “Generate lyrics from audio”, or type them in.");
     set("lyrics", doc.synced ? linesToLrc(doc) : doc.lines.map((l) => l.text).join("\n"));
   });
 
-  const whisperLyrics = () => run("Transcribing (this can take a while)…", async () => {
+  const whisperLyrics = () => run("Generating lyrics (this can take a while)…", async () => {
     const segs = await transcribe(track.path);
-    if (segs.length === 0) throw new Error("whisper.cpp heard no words in this track.");
+    if (segs.length === 0) throw new Error("No words were heard in this track.");
     set("lyrics", linesToLrc(segmentsToLyrics(track, segs)));
   });
 
@@ -167,6 +171,11 @@ export function EditMetadataModal({ track, onClose }: { track: Track; onClose: (
           ))}
         </div>
 
+        {proposal && (
+          <p className="edit-meta__proposal" role="note">
+            Suggested by <strong>{proposal.source}</strong>. Review each field, then Save — nothing has been changed yet, and the original file is untouched until you save.
+          </p>
+        )}
         {tab === "details" && (
           <>
             {input("Title", "title", { required: true, autoFocus: true })}
@@ -229,7 +238,7 @@ export function EditMetadataModal({ track, onClose }: { track: Track; onClose: (
           <>
             <div className="edit-meta__art-actions">
               <button type="button" onClick={fetchLyrics} disabled={Boolean(busy)}>Fetch (Genius / LRCLIB)</button>
-              <button type="button" onClick={whisperLyrics} disabled={Boolean(busy)}>Transcribe with whisper.cpp</button>
+              <button type="button" onClick={whisperLyrics} disabled={Boolean(busy)}>Generate lyrics from audio</button>
             </div>
             <label>
               Lyrics — plain text, or synced <code>[mm:ss.xx]</code> lines (.lrc)
