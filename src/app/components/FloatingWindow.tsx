@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointer
 import { Overlay } from "@/app/overlay/Overlay";
 import { useIsMobile } from "@/lib/useIsMobile";
 import "./FloatingWindow.css";
+import { BmIcon } from "./BmIcon";
+import { isTopWindow, raiseWindow, registerWindow, unregisterWindow } from "@/lib/windowStack";
 
 interface Props {
   title: string;
@@ -25,6 +27,15 @@ export function FloatingWindow({ title, onClose, children, width = 420, height =
   const [minimized, setMinimized] = useState(false);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  // 3.1.0: stacking by last interaction; Escape closes only the topmost window.
+  const win = useRef<{ id: number; z: number }>({ id: -1, z: 10 });
+  const [z, setZ] = useState(10);
+  useEffect(() => {
+    const w = registerWindow(); // (re-registers after a StrictMode remount too)
+    win.current = w;
+    setZ(w.z);
+    return () => unregisterWindow(w.id);
+  }, []);
 
   const clamp = useCallback((x: number, y: number) => {
     const w = box.current?.offsetWidth ?? width;
@@ -40,7 +51,7 @@ export function FloatingWindow({ title, onClose, children, width = 420, height =
   const onUp = () => (drag.current = null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && isTopWindow(win.current.id) && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -53,7 +64,8 @@ export function FloatingWindow({ title, onClose, children, width = 420, height =
         data-mobile={mobile}
         data-minimized={minimized}
         data-resizable={resizable && !mobile && !minimized}
-        style={mobile ? undefined : { left: pos.x, top: pos.y, width, height: minimized ? undefined : height }}
+        style={mobile ? { zIndex: z } : { left: pos.x, top: pos.y, width, height: minimized ? undefined : height, zIndex: z }}
+        onPointerDownCapture={() => setZ(raiseWindow(win.current.id))}
         role="dialog"
         aria-label={title}
       >
@@ -61,8 +73,8 @@ export function FloatingWindow({ title, onClose, children, width = 420, height =
           <strong>{title}</strong>
           <span className="bm-float__actions">
             {actions}
-            <button type="button" onClick={() => setMinimized((m) => !m)} aria-label={minimized ? "Restore" : "Minimize"} title={minimized ? "Restore" : "Minimize"}>{minimized ? "▢" : "–"}</button>
-            <button type="button" onClick={onClose} aria-label="Close" title="Close">✕</button>
+            <button type="button" onClick={() => setMinimized((m) => !m)} aria-label={minimized ? "Restore" : "Minimize"} title={minimized ? "Restore" : "Minimize"}><BmIcon name={minimized ? "restore" : "minimize"} size={14} /></button>
+            <button type="button" onClick={onClose} aria-label="Close" title="Close"><BmIcon name="close" size={14} /></button>
           </span>
         </div>
         {!minimized && <div className="bm-float__body">{children}</div>}
