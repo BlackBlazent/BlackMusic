@@ -13,7 +13,8 @@ export interface AppNotification {
   createdAt: number;
   read: boolean;
   /** Clicking the notification opens this (e.g. the 2.1.0 changelog). */
-  action?: "changelog";
+  /** "changelog" opens the changelog; `force-service` offers a button that lets a service be used without its own API key (desktop). */
+  action?: "changelog" | { kind: "force-service"; serviceId: string };
 }
 
 interface NotificationsContextValue {
