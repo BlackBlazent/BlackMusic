@@ -26,7 +26,7 @@ export const en = {
   "settings.appearance": "Appearance",
   "settings.personalization": "Personalization",
   "settings.language": "Language",
-  "settings.plugins": "Plugins & Tools",
+  "settings.plugins": "Plug-ins & Tools",
   "settings.updates": "Updates",
   "settings.library": "Library",
   "settings.lyrics": "Lyrics overlay",
