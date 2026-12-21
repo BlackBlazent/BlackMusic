@@ -18,9 +18,9 @@ import {
 } from "./icons";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { VolumeControl } from "./VolumeControl";
-import { useSeekAnimation } from "@/lib/seekAnimation";
-import "@/app/components/SeekAnimations.css";
+import { TimelineSlider } from "@/app/components/TimelineSlider";
 import "./GlobalPlaybackBar.css";
+import { FallbackArt } from "@/app/components/FallbackArt";
 
 export function GlobalPlaybackBar() {
   const {
@@ -44,7 +44,6 @@ export function GlobalPlaybackBar() {
   } = usePlayback();
   const { isFavorite, toggleFavorite } = useFavorites();
   const mobile = useIsMobile();
-  const [seekAnim] = useSeekAnimation();
 
   // 2.1.0: hover the top edge to grab a resize handle; stretch the bar up to reveal "Up next".
   const MIN = 88;
@@ -73,8 +72,6 @@ export function GlobalPlaybackBar() {
   const expanded = height > MIN + 24;
 
   const remaining = Math.max(0, duration - position);
-  //const [seekAnim] = useSeekAnimation();
-  const seekStyle = { ["--seek-progress" as string]: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%` };
 
   // Phones: one compact two-row bar — track + essential controls + a speaker button that opens the volume slider, then the seek bar.
   // (The desktop three-column layout overflowed a 360 px screen and pushed the volume slider off-screen.)
@@ -83,7 +80,7 @@ export function GlobalPlaybackBar() {
       <div className="global-bar global-bar--mobile">
         <div className="global-bar__m-row">
           <Link to="/playground" className="global-bar__track" aria-label="Open Playground">
-            <span className="global-bar__art">{currentTrack.artworkUrl ? <img src={currentTrack.artworkUrl} alt="" /> : <PlaygroundIcon />}</span>
+            <span className="global-bar__art">{currentTrack.artworkUrl ? <img src={currentTrack.artworkUrl} alt="" /> : <FallbackArt fallback={<PlaygroundIcon />} />}</span>
             <span className="global-bar__meta">
               <span className="global-bar__title">{currentTrack.title}</span>
               <span className="global-bar__artist">{currentTrack.artist}</span>
@@ -93,13 +90,13 @@ export function GlobalPlaybackBar() {
             <button type="button" onClick={previous} aria-label="Previous"><PreviousIcon /></button>
             <button type="button" className="global-bar__play" onClick={togglePlay} aria-label={isPlaying ? "Pause" : "Play"}>{isPlaying ? <PauseIcon /> : <PlayIcon />}</button>
             <button type="button" onClick={next} aria-label="Next"><NextIcon /></button>
-            <button type="button" data-active={isFavorite(currentTrack.id)} onClick={() => toggleFavorite(currentTrack.id)} aria-label="Favorite"><HeartIcon /></button>
+            <button type="button" data-active={isFavorite(currentTrack.id)} onClick={() => toggleFavorite(currentTrack.id, currentTrack)} aria-label="Favorite"><HeartIcon /></button>
             <VolumeControl />
           </div>
         </div>
         <div className="global-bar__seek">
           <span>{formatDuration(position)}</span>
-          <div className="global-bar__seek-track" data-seek-anim={seekAnim} style={seekStyle}><input type="range" min={0} max={duration || 0} step={0.1} value={Math.min(position, duration || 0)} onChange={(e) => seek(Number(e.target.value))} aria-label="Seek" /></div>
+          <div className="global-bar__seek-track"><TimelineSlider position={position} duration={duration} onSeek={seek} /></div>
           <span>-{formatDuration(remaining)}</span>
         </div>
       </div>
@@ -122,7 +119,7 @@ export function GlobalPlaybackBar() {
       <div className="global-bar__main">
       <Link to="/playground" className="global-bar__track" title="Open Playground">
         <span className="global-bar__art">
-          {currentTrack.artworkUrl ? <img src={currentTrack.artworkUrl} alt="" /> : <PlaygroundIcon />}
+          {currentTrack.artworkUrl ? <img src={currentTrack.artworkUrl} alt="" /> : <FallbackArt fallback={<PlaygroundIcon />} />}
         </span>
         <span className="global-bar__meta">
           <span className="global-bar__title">{currentTrack.title}</span>
@@ -158,24 +155,14 @@ export function GlobalPlaybackBar() {
         </div>
         <div className="global-bar__seek">
           <span>{formatDuration(position)}</span>
-          <div className="global-bar__seek-track" data-seek-anim={seekAnim} style={seekStyle}>
-          <input
-            type="range"
-            min={0}
-            max={duration || 0}
-            step={0.1}
-            value={Math.min(position, duration || 0)}
-            onChange={(e) => seek(Number(e.target.value))}
-            aria-label="Seek"
-          />
-          </div>
+          <div className="global-bar__seek-track"><TimelineSlider position={position} duration={duration} onSeek={seek} /></div>
           <span>-{formatDuration(remaining)}</span>
         </div>
       </div>
 
       <div className="global-bar__right">
         <Tooltip label={isFavorite(currentTrack.id) ? "Unfavorite" : "Favorite"} side="top">
-          <button type="button" data-active={isFavorite(currentTrack.id)} onClick={() => toggleFavorite(currentTrack.id)}>
+          <button type="button" data-active={isFavorite(currentTrack.id)} onClick={() => toggleFavorite(currentTrack.id, currentTrack)}>
             <HeartIcon />
           </button>
         </Tooltip>
@@ -201,7 +188,7 @@ export function GlobalPlaybackBar() {
           ) : (
             upNext.map((track, i) => (
               <button key={`${track.id}-${i}`} type="button" className="global-bar__queue-item" onClick={() => playTrack(track, queue)}>
-                <span className="global-bar__queue-art">{track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <PlaygroundIcon />}</span>
+                <span className="global-bar__queue-art">{track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <FallbackArt fallback={<PlaygroundIcon />} />}</span>
                 <span className="global-bar__queue-title">{track.title}</span>
                 <span className="global-bar__queue-artist">{track.artist}</span>
                 <span className="global-bar__queue-time">{formatDuration(track.duration)}</span>
