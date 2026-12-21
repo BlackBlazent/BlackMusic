@@ -13,6 +13,9 @@ import { PromotionRailItem } from "@/app/components/Promotion";
 import { CoverBattle, ListeningDiary, MemoryHighlights, PlayWindowCard } from "./HomeExtras";
 import { BadgesSection, CountriesSection } from "./BadgesAndCountries";
 import "./Home.css";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
+import { useLocalTrackMenu } from "@/app/components/useTrackMenus";
+import { FallbackArt } from "@/app/components/FallbackArt";
 
 export function Home() {
   const { tracks, scanning, ready } = useLibrary();
@@ -108,6 +111,8 @@ function TrackRail({
   promotion?: Promotion;
   promotionAt?: number;
 }) {
+  // 3.1.0 (Part X): right-click / long-press — Pin to First · Edit Metadata · Add to Playlist · Remove from List (same menu as Local).
+  const trackMenu = useLocalTrackMenu();
   if (tracks.length === 0) return null;
   return (
     <section className="home-page__rail">
@@ -116,9 +121,10 @@ function TrackRail({
         {tracks.map((track, i) => (
           <Fragment key={track.id}>
             {promotion && i === Math.min(promotionAt, tracks.length) && <PromotionRailItem promotion={promotion} />}
-            <button type="button" className="rail-item" onClick={() => onPlay(track)}>
+            <button type="button" className="rail-item" onClick={() => onPlay(track)} {...trackMenu.bindRow(track)}>
               <span className="rail-item__art">
-                {track.artworkUrl ? <img src={track.artworkUrl} alt="" /> : null}
+                {track.artworkUrl ? <img src={track.artworkUrl} alt="" /> : <FallbackArt fallback={null} />}
+                <PlayingIndicator trackId={track.id} size={16} className="playing-indicator--badge" />
               </span>
               <span className="rail-item__title">{track.title}</span>
               <span className="rail-item__subtitle">{subtitles?.[i] ?? formatDuration(track.duration)}</span>
@@ -126,6 +132,7 @@ function TrackRail({
           </Fragment>
         ))}
         {promotion && promotionAt >= tracks.length && <PromotionRailItem promotion={promotion} />}
+        {trackMenu.elements}
       </div>
     </section>
   );
