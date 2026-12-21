@@ -89,3 +89,7 @@ html[data-mobile="true"] *::-webkit-scrollbar, html[data-mobile="true"]::-webkit
 /* Library: tabs row under the title (see Library.css) */
 .app-shell[data-mobile="true"] .library-page__tabs { justify-content: safe center; }
 .app-shell[data-mobile="true"] .notifications-popover__panel { position: fixed; top: calc(var(--safe-top, 0px) + 56px); left: 8px; right: 8px; width: auto; max-height: 60dvh; overflow-y: auto; }
+
+/* Playground Extension Responive */
+.app-shell[data-mobile="true"] .pgx__head { overflow-y: scroll; width: 100%;}
+.app-shell[data-mobile="true"] .pgx__menu {z-index: 12;}
