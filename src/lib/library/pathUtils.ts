@@ -50,3 +50,25 @@ export function folderPathFromPicker(selected: string): { path: string } | { err
     return { error: "That location can't be read directly." };
   }
 }
+
+export interface SubfolderInfo { name: string; path: string; count: number; bytes: number }
+
+/**
+ * 3.1.0 (Part III): the direct sub-folders of `folder` that contain audio, with how many files and bytes each holds
+ * (files nested deeper count towards the sub-folder they sit under; files directly in `folder` belong to no sub-folder).
+ */
+export function directSubfolders(folder: string, items: { path: string; size?: number }[]): SubfolderInfo[] {
+  const depth = normPath(folder).split("/").length;
+  const groups = new Map<string, SubfolderInfo>();
+  for (const it of items) {
+    if (!isInside(it.path, folder)) continue;
+    const segs = it.path.replace(/\\/g, "/").replace(/\/+$/, "").split("/");
+    if (segs.length <= depth + 1) continue; // sits directly in the folder
+    const name = segs[depth];
+    const key = normPath(`${normPath(folder)}/${name}`);
+    const g = groups.get(key) ?? { name, path: `${folder.replace(/[\\/]+$/, "")}/${name}`, count: 0, bytes: 0 };
+    g.count++; g.bytes += it.size ?? 0;
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
