@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { usePlayback } from "@/app/context/PlaybackContext";
 import { useDock, type DockSettings } from "@/lib/personalization";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { useInactivityFade } from "@/lib/useInactivityFade";
 import { Overlay } from "@/app/overlay/Overlay";
 import { FolderIcon, HomeIcon, LibraryIcon, LocalIcon, NextIcon, OnlineIcon, PauseIcon, PlayIcon, PlaygroundIcon, PreviousIcon, SettingsIcon } from "./icons";
 import "./DockHost.css";
@@ -56,7 +57,8 @@ export function DockHost() {
   const { pathname } = useLocation();
   const insets = useChromeInsets();
   const [pointer, setPointer] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  // 3.1.0: auto-hide is now an inactivity fade (3 s) shared with the mobile dock — never hides while it is being used.
+  const fade = useInactivityFade(dock.autoHide && dock.edge !== "off" && !mobile);
   const refs = useRef<(HTMLElement | null)[]>([]);
   const vertical = dock.edge === "left" || dock.edge === "right";
 
@@ -79,18 +81,19 @@ export function DockHost() {
     : dock.edge === "left" ? { top: "50%", left: insets.left + 8 }
     : { top: "50%", right: 8 };
 
-  const hidden = dock.autoHide && !revealed;
+  const hidden = dock.autoHide && !fade.visible;
   return (
     <Overlay layer="window">
-      {dock.autoHide && <div className="dock-hotzone" data-edge={dock.edge} style={{ ...(dock.edge === "bottom" ? { bottom: insets.bottom } : {}) }} onPointerEnter={() => setRevealed(true)} />}
+      {dock.autoHide && <div className="dock-hotzone" data-edge={dock.edge} style={{ ...(dock.edge === "bottom" ? { bottom: insets.bottom } : {}) }} onPointerEnter={fade.reveal} onPointerDown={fade.reveal} />}
       <nav
         className="dock"
         data-edge={dock.edge}
         data-hidden={hidden}
         style={{ ...place, ["--dock-size" as string]: `${dock.iconSize}px` }}
         aria-label="Dock"
+        {...fade.bind}
         onPointerMove={(e) => setPointer(vertical ? e.clientY : e.clientX)}
-        onPointerLeave={() => { setPointer(null); setRevealed(false); }}
+        onPointerLeave={(e) => { setPointer(null); fade.bind.onPointerLeave(e); }}
       >
         {items.map((item, i) => {
           const Icon = item.icon;
