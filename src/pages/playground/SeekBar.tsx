@@ -1,8 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { formatDuration } from "@/lib/formatDuration";
 import type { FocusZone, Marker } from "@/app/context/AudioFxContext";
-import { useSeekAnimation } from "@/lib/seekAnimation";
-import "@/app/components/SeekAnimations.css";
+import { TimelineSlider } from "@/app/components/TimelineSlider";
 import "./SeekBar.css";
 
 const MARKER_PRESETS = ["Best drop here! 🔥", "Chorus starts!", "Guitar solo 🎸"];
@@ -40,7 +39,6 @@ export function SeekBar({
   onAddMarker?: (label: string, at: number) => void;
   onRemoveMarker?: (id: string) => void;
 }) {
-  const [anim] = useSeekAnimation();
   const [adding, setAdding] = useState(false);
   const [markerDraft, setMarkerDraft] = useState("");
   const [markerAt, setMarkerAt] = useState(0);
@@ -81,8 +79,6 @@ export function SeekBar({
     if (event.key === "Escape") setEditing(false);
   };
 
-  const progress = duration > 0 ? Math.min(1, position / duration) : 0;
-
   return (
     <div className="seek-bar">
       {editing ? (
@@ -106,7 +102,7 @@ export function SeekBar({
           {formatDuration(position)}
         </button>
       )}
-      <div className="seek-bar__track" ref={trackRef} data-seek-anim={anim} style={{ ["--seek-progress" as string]: `${progress * 100}%` }} onMouseMove={onMove} onMouseLeave={() => setHoverX(null)}>
+      <div className="seek-bar__track" ref={trackRef} onMouseMove={onMove} onMouseLeave={() => setHoverX(null)}>
         {hoverX !== null && !disabled && (
           <span className="seek-bar__preview" style={{ left: hoverX }}>
             {formatDuration(hoverTime)}
@@ -127,17 +123,7 @@ export function SeekBar({
             aria-label={`Marker: ${m.label}`}
           />
         ))}
-        <input
-          type="range"
-          min={0}
-          max={duration || 0}
-          step={0.1}
-          value={Math.min(position, duration || 0)}
-          onChange={(event) => onSeek(Number(event.target.value))}
-          disabled={disabled}
-          aria-label="Seek"
-          style={{ ["--seek-progress" as string]: `${progress * 100}%` }}
-        />
+        <TimelineSlider position={position} duration={duration} disabled={disabled} onSeek={onSeek} />
       </div>
       <span className="seek-bar__time">{formatDuration(duration)}</span>
       {onAddMarker && (
