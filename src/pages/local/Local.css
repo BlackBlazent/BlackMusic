@@ -345,7 +345,7 @@
   position: relative;
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-sm);
+  border-radius: 50%; /* 3.1.0 (Part III): circular track avatars, as in the reference prototype */
   overflow: hidden;
   background: var(--color-surface-raised);
   display: grid;
