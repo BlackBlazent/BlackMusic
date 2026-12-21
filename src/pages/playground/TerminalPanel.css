@@ -1,0 +1,80 @@
+/* 3.1.0 — Playground terminal panel (desktop only). Tokens only, so it follows the theme, identity and skin. */
+.tp { display: flex; flex-direction: column; min-height: 140px; margin: 0 var(--space-4) var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
+.tp__head { display: flex; align-items: center; gap: var(--space-3); padding: 6px 10px; border-bottom: 1px solid var(--color-border); flex-wrap: wrap; }
+.tp__title { display: inline-flex; align-items: center; gap: 8px; }
+.tp__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-faint); }
+.tp__dot[data-live="true"] { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+.tp__tabs { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tp__tabs::-webkit-scrollbar { display: none; }
+.tp__tab { padding: 5px 12px; border-radius: var(--radius-md); color: var(--color-text-muted); white-space: nowrap; border: 1px solid transparent; }
+.tp__tab[aria-selected="true"] { color: var(--color-accent); background: var(--color-accent-wash); border-color: var(--color-accent); }
+.tp__tab:hover { color: var(--color-text); }
+.tp__sep { width: 1px; height: 18px; background: var(--color-border-strong); margin: 0 4px; flex-shrink: 0; }
+.tp__tab-wrap { display: inline-flex; align-items: center; }
+.tp__x { margin-left: -6px; padding: 4px; border-radius: 50%; color: var(--color-text-muted); }
+.tp__actions { display: flex; align-items: center; gap: 2px; }
+.tp__actions > button, .tp__menu-wrap > button { min-width: 28px; height: 28px; padding: 0 6px; border-radius: var(--radius-md); color: var(--color-text-muted); display: inline-grid; place-items: center; }
+.tp__actions button:hover:not(:disabled) { background: var(--color-hover); color: var(--color-text); }
+.tp__actions button[data-active="true"] { color: var(--color-accent); background: var(--color-accent-wash); }
+.tp__actions button:disabled { opacity: 0.35; }
+.tp__menu-wrap { position: relative; }
+.tp__menu { position: absolute; right: 0; top: 32px; z-index: 5; min-width: 190px; display: flex; flex-direction: column; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.tp__menu button { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; text-align: left; border-radius: var(--radius-sm); color: var(--color-text); }
+.tp__menu button:hover { background: var(--color-accent-wash); }
+.tp__menu small, .tp__menu-empty { color: var(--color-text-muted); font-size: 0.75rem; padding: 6px 10px; }
+.tp__body { flex: 1; min-height: 0; display: flex; }
+.tp__panes { flex: 1; display: grid; grid-template-columns: 1fr; min-width: 0; }
+.tp__panes[data-split="true"] { grid-template-columns: 1fr 1fr; }
+.tp__panes[data-split="true"] > .tp__session + .tp__session { border-left: 1px solid var(--color-border); }
+.tp__session { color: var(--color-text); flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--color-surface-sunken); font-family: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; font-size: 0.82rem; }
+.tp__scroll { flex: 1; overflow-y: auto; padding: 8px 12px; }
+.tp__line { white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+.tp__line--cmd { color: var(--color-accent); }
+.tp__line--err { color: #ff6b81; }
+.tp__line--info { color: var(--color-text-muted); }
+.tp__prompt { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--color-border); }
+.tp__ps { color: var(--color-accent); font-weight: 700; }
+.tp__prompt input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--color-text); font: inherit; }
+.tp__page { flex: 1; overflow-y: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.tp__page--mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; gap: 0; }
+.tp__page h4 { margin: var(--space-2) 0 4px; color: var(--color-text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.tp__muted { color: var(--color-text-muted); margin: 0; }
+.tp__err { color: #ff6b81; margin: 0; }
+.tp__filter { padding: 7px 10px; border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border); }
+.tp__doc { padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-surface-raised); }
+.tp__doc header { display: flex; justify-content: space-between; gap: 8px; }
+.tp__doc p { margin: 4px 0 0; }
+.tp__doc code, .tp__crumb code, .tp__row code { font-family: ui-monospace, Consolas, monospace; color: var(--color-accent); word-break: break-all; }
+.tp__example { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.tp__example code { flex: 1; min-width: 0; color: var(--color-text); }
+.tp__example button, .tp__crumb button { padding: 3px 10px; border-radius: var(--radius-sm); background: var(--color-accent-wash); color: var(--color-accent); font-size: 0.78rem; }
+.tp__crumb { display: flex; align-items: center; gap: 10px; }
+.tp__file { text-align: left; padding: 5px 8px; border-radius: var(--radius-sm); color: var(--color-text); }
+.tp__file:hover { background: var(--color-hover); }
+.tp__row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--color-surface-raised); }
+.tp__row small { margin-left: auto; color: var(--color-text-muted); }
+@media (prefers-reduced-motion: reduce) { .tp__menu { box-shadow: none; } }
+
+/* Slot + resize handle */
+
+/* 3.1.0 — Files tab: real-filesystem browser (places, imported-from folders, drives). */
+.tp__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.tp__chips small { color: var(--color-text-muted); margin-right: 2px; }
+.tp__chips button { padding: 3px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-raised); color: var(--color-text); font-size: 12px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp__chips button:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.tp__file { display: flex; align-items: center; gap: 8px; width: 100%; }
+.tp__file-icon { flex: 0 0 16px; color: var(--color-text-muted); }
+.tp__file-size { margin-left: auto; color: var(--color-text-faint); font-size: 11px; }
+.tp__crumb button { display: inline-flex; align-items: center; gap: 4px; }
+.tp__hint { color: var(--color-text-muted); font-size: 12px; margin: 6px 0; }
+
+/* 3.1.0: Extensions tab — command-line extensions with their commands. */
+.tp__ext { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); }
+.tp__ext-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tp__ext-head small { color: var(--color-text-muted); }
+.tp__ext-status { margin-left: auto; font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text-muted); }
+.tp__ext-status[data-status="active"] { color: var(--color-accent); border-color: var(--color-accent); }
+.tp__ext-status[data-status="error"] { color: #ff6b81; border-color: #ff6b81; }
+.tp__cmd { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--color-border-strong); }
+.tp__cmd span, .tp__cmd small { color: var(--color-text-muted); font-size: 12px; }
+.tp__cmd-example { opacity: 0.8; font-size: 11px; }
