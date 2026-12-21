@@ -8,7 +8,7 @@ import type { Track } from "@/lib/types";
  * The active local track is turned into a search ("<artist> <title> official music video"),
  * yt-dlp resolves the top result to a video id/url, Playground embeds it, and the same
  * url is handed back to yt-dlp to download. yt-dlp ships WITH the app (bundled sidecar),
- * so users never install it separately; Settings → Plugins & Tools can update or replace it.
+ * so users never install it separately; Settings → Plug-ins & Tools can update or replace it.
  */
 
 export interface VideoMatch {
@@ -45,7 +45,7 @@ export async function isYtDlpAvailable(): Promise<boolean> {
 export async function findOfficialVideo(trackId: string, title: string, artist: string): Promise<VideoMatch | null> {
   const cache = await getPreference<Record<string, VideoMatch>>(CACHE_KEY, {});
   if (cache[trackId]) return cache[trackId];
-  if (!isTauri()) throw new Error("Video Mode needs the desktop app (it runs yt-dlp).");
+  if (!isTauri()) throw new Error("Video Mode needs the desktop app.");
 
   // Mobile has no yt-dlp. Find the video with the YouTube Data API instead (VITE_YOUTUBE_API_KEY or the key saved in Settings);
   // the Playground then embeds it by id, exactly as on desktop.
