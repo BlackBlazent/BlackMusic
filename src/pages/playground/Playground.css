@@ -328,7 +328,7 @@
 .playground { overflow-y: auto; }
 .playground__stage { flex: 1 0 auto; min-height: clamp(240px, 38vh, 560px); }
 .playground__stage-art { flex-shrink: 0; min-height: 160px; container-type: size; }
-.playground__secondary-row { flex-wrap: wrap; }
+.playground__secondary-row { flex-wrap: nowrap; width: 100%; overflow-y: hidden; overflow-x: scroll; }
 .playground__panel-body { display: none; }
 .playground__stage[data-aspect="1x1"]:not(:fullscreen) .playground__stage-art { aspect-ratio: 1 / 1; }
 .playground__stage[data-aspect="4x3"]:not(:fullscreen) .playground__stage-art { aspect-ratio: 4 / 3; }
@@ -383,3 +383,7 @@ html[data-mobile="true"] .playground__fs-controls { opacity: 1; padding-bottom: 
 .playground[data-fs="true"] .playground__stage-mode, .playground[data-fs="true"] .playground__chrome-bottom { transition: opacity 0.25s ease; }
 .playground[data-fs="true"][data-chrome="hidden"] .playground__stage-mode, .playground[data-fs="true"][data-chrome="hidden"] .playground__chrome-bottom { opacity: 0; pointer-events: none; }
 .playground[data-fs="true"][data-chrome="hidden"] { cursor: none; }
+
+/* 3.1.0: fallback art on the desktop stage fills the art area like real album art. */
+.playground__stage-fallback { display: grid; place-items: center; width: 100%; height: 100%; }
+.playground__stage-fallback img { width: 100%; height: 100%; object-fit: contain; }
