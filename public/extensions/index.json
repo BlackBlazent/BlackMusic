@@ -1,0 +1,13 @@
+[
+  {
+    "id": "raven.music-recognition",
+    "name": "Music Recognition",
+    "version": "1.0.0",
+    "description": "Identify songs from their audio and fix missing or meaningless tags.",
+    "platforms": [
+      "desktop"
+    ],
+    "file": "raven.music-recognition-1.0.0.raven",
+    "sha256": "8bce928ffb0a156dcbfb98b4634a5102a261a2283dfdb27610f1f6cfea6c4c7e"
+  }
+]
