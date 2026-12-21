@@ -5,7 +5,7 @@ function extensionOf(path: string): string {
   return dot === -1 ? "" : path.slice(dot + 1).toLowerCase();
 }
 
-function mimeTypeFor(extension: string): string {
+export function mimeTypeFor(extension: string): string {
   switch (extension) {
     case "mp3":
       return "audio/mpeg";
@@ -17,8 +17,11 @@ function mimeTypeFor(extension: string): string {
     case "opus":
       return "audio/ogg";
     case "m4a":
-    case "aac":
+    case "m4b":
       return "audio/mp4";
+    // 3.1.0: raw ADTS AAC is NOT an MP4 container — labelling it audio/mp4 made some decoders fail (code 3/4) on valid files.
+    case "aac":
+      return "audio/aac";
     case "wma":
       return "audio/x-ms-wma";
     // 2.2.0 — "Open with" video containers; the media engine plays their audio track (and the stage can show picture).
