@@ -1,0 +1,5 @@
+/* Icon <img>s carry their own neutral + accent colours (readable on every theme/skin). State is shown with opacity/glow, not recolouring. */
+.bm-icon { display: block; flex-shrink: 0; object-fit: contain; opacity: 0.82; pointer-events: none; user-select: none; -webkit-user-drag: none; transition: opacity 0.12s ease, filter 0.12s ease; }
+button:hover:not(:disabled) > .bm-icon, button:focus-visible > .bm-icon { opacity: 1; }
+button[data-active="true"] > .bm-icon { opacity: 1; filter: drop-shadow(0 0 4px var(--color-accent-wash, rgba(255, 45, 90, 0.35))) saturate(1.15); }
+button:disabled > .bm-icon { opacity: 0.4; }
