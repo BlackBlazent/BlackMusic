@@ -350,3 +350,25 @@ button.folder-tag:hover { background: var(--color-interactive-wash, var(--color-
 .folder-card[data-synced="true"] { border-style: dashed; cursor: pointer; text-align: inherit; font: inherit; color: inherit; }
 .subfolder-strip__size { font-size: 12px; color: var(--color-text-muted); margin-left: auto; margin-right: 8px; }
 .folder-page__reasons { display: grid; gap: 2px; margin-top: 6px; }
+
+/* 3.1.0 (Part III): folder cards use the prototype's hairline-bordered raised surface and larger radius. */
+.folder-compact,
+.folder-page__item { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.folder-detail { border-radius: var(--radius-lg); }
+.folder-compact:hover,
+.folder-page__item:hover { border-color: var(--color-border-strong); }
+
+/* 3.1.0 (Part III): storage overview bar and sub-folder list (reference prototype: Folder overview / Folder detail). */
+.folder-storage { margin: var(--space-2) 0 var(--space-4); }
+.folder-storage__bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--color-surface-raised); }
+.folder-storage__bar span { min-width: 4px; background: var(--color-accent); }
+.folder-storage__bar span[data-n="1"] { opacity: 0.8; }
+.folder-storage__bar span[data-n="2"] { opacity: 0.62; }
+.folder-storage__bar span[data-n="3"] { opacity: 0.46; }
+.folder-storage__bar span[data-n="4"] { opacity: 0.32; }
+.folder-detail__subs { margin-top: var(--space-3); }
+.folder-detail__subs h4 { margin: 0 0 var(--space-2); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent); }
+.folder-detail__subs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.folder-detail__subs li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); }
+.folder-detail__subs li span { color: var(--color-text-muted); font-size: 12px; white-space: nowrap; }
+.folder-detail__subs small { display: block; margin-top: var(--space-2); color: var(--color-text-muted); }
