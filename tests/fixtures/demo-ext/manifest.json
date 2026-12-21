@@ -1,0 +1,4 @@
+{ "manifestVersion": 1, "id": "raven.demo", "name": "Demo", "version": "1.0.0", "description": "A demo.", "author": "Me",
+  "icon": "icon.svg", "stack": ["typescript"], "entryModes": ["ui","cli"], "targets": ["playground","local"],
+  "capabilities": ["playback.read","ui.container","process.exec"], "permissions": {"exec": ["ffmpeg"]}, "platforms": ["desktop"], "main": "index.js",
+  "cli": {"commands":[{"name":"demo","usage":"demo","summary":"Say hi"}]} }
