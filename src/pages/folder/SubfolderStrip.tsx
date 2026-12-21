@@ -6,6 +6,7 @@ import { FolderIcon } from "@/app/layout/icons";
 import type { Track } from "@/lib/types";
 import { formatBytes } from "@/lib/formatBytes";
 
+import { FallbackArt } from "@/app/components/FallbackArt";
 const bytesOf = (list: Track[]) => list.reduce((n, x) => n + (x.size ?? 0), 0);
 
 const sepOf = (p: string) => (p.includes("\\") ? "\\" : "/");
@@ -76,7 +77,7 @@ export function SubfolderStrip({ roots }: { roots: string[] }) {
       <div className="subfolder-strip__row">
         {children.map(([name, list]) => (
           <button key={name} type="button" className="subfolder-strip__item" onClick={() => setCurrent(trimEnd(current) + sepOf(current) + name)} title={name}>
-            <span className="subfolder-strip__thumb">{list.find((x) => x.artworkUrl)?.artworkUrl ? <img src={list.find((x) => x.artworkUrl)!.artworkUrl} alt="" /> : <FolderIcon />}</span>
+            <span className="subfolder-strip__thumb">{list.find((x) => x.artworkUrl)?.artworkUrl ? <img src={list.find((x) => x.artworkUrl)!.artworkUrl} alt="" /> : <FallbackArt fallback={<FolderIcon />} />}</span>
             <span className="subfolder-strip__name">{name}</span>
             <small>{list.length} · {formatBytes(bytesOf(list))}</small>
           </button>
