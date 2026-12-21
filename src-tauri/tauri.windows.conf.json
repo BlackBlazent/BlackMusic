@@ -1,7 +1,7 @@
 {
   "bundle": {
     "resources": {
-      "resources/models/*": "models/",
+      "resources/models/README.txt": "models/",
       "binaries/whisper.dll": "whisper-libs/whisper.dll",
       "binaries/ggml.dll": "whisper-libs/ggml.dll",
       "binaries/ggml-base.dll": "whisper-libs/ggml-base.dll",
