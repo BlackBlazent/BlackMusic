@@ -1,0 +1,55 @@
+/*
+  3.1.0 (Part III) — shared design-system rules. The reference prototype's language, applied through tokens so it follows every theme,
+  Color Identity and Visual Skin: near-black canvas, raised surfaces with hairline borders, one radius scale, large calm page titles,
+  small letter-spaced section labels, one focus ring, one popup/dialog treatment. Page CSS may still refine locally — these are the floor
+  that keeps Navigation, Home, Playground, Local, Online, Library, Folder and Settings looking like one product.
+  Specificity is kept LOW (:where) on purpose so existing page rules and skins win where they intend to.
+*/
+:root {
+  --radius-md: 10px;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.38), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --font-size-title: 1.75rem;   /* 28px page titles */
+  --font-size-section: 1.25rem; /* 20px section headings */
+  --font-size-label: 0.72rem;   /* small caps labels */
+  --focus-ring: 2px solid var(--color-accent);
+}
+[data-theme="light"] { --shadow-pop: 0 12px 32px rgba(20, 20, 40, 0.16), 0 2px 6px rgba(20, 20, 40, 0.08); }
+
+/* ---- Typography hierarchy ---- */
+:where(.app-shell__content) :where(h1) { font-size: var(--font-size-title); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 0 0 var(--space-4); }
+:where(.app-shell__content) :where(h2) { font-size: var(--font-size-section); font-weight: 600; line-height: 1.25; }
+:where(.app-shell__content) :where(h3) { font-size: 0.95rem; font-weight: 600; }
+/* A reusable section label: "427 TRACKS", "ACCOUNT" … */
+.ds-label, :where(.app-shell__content) :where(.settings__group-title, .home-page__label, .library-page__count) { font-size: var(--font-size-label); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-muted); }
+
+/* ---- Surfaces: cards, panels ---- */
+:where(.settings__section, .tile, .online-playlists__card, .exs__card, .xui__card, .tp, .pgx) { border-radius: var(--radius-lg); border: 1px solid var(--color-border); }
+
+/* ---- Dialogs and popups: one treatment ---- */
+:where(.changelog-dialog, .track-menu__panel, .account-popover, .tp__menu, .pgx__menu, .bm-popover, .bm-window) { border-radius: var(--radius-lg); border: 1px solid var(--color-border-strong); box-shadow: var(--shadow-pop); background: var(--color-surface-raised); }
+:where(.changelog-dialog) { overflow: hidden; }
+:where(.track-menu__item, .tp__menu button, .pgx__menu button, .add-to-playlist__item) { border-radius: var(--radius-md); }
+
+/* ---- Form fields ---- */
+:where(.app-shell, .bm-overlay-layer) :where(input[type="text"], input[type="search"], input[type="url"], input[type="number"], input[type="password"], select, textarea) {
+  background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 8px 12px; font: inherit;
+}
+:where(.app-shell, .bm-overlay-layer) :where(input, select, textarea)::placeholder { color: var(--color-text-faint); }
+:where(.app-shell, .bm-overlay-layer) :where(input[type="text"], input[type="search"], input[type="url"], input[type="number"], input[type="password"], select, textarea):focus { border-color: var(--color-accent); outline: none; box-shadow: 0 0 0 3px var(--color-accent-wash); }
+
+/* ---- Interaction states: one focus ring, one disabled look, one hover wash ---- */
+:where(button, a, [role="button"], [role="tab"], [role="menuitem"], [role="radio"], summary):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+:where(button, [role="button"]):disabled { cursor: not-allowed; }
+:where(.track-menu__item, .tp__menu button, .pgx__menu button, .add-to-playlist__item, .sidebar-collections__item, .xui__list button):hover:not(:disabled) { background: var(--color-hover); }
+
+/* ---- Scrollbars (desktop): slim, themed ---- */
+@media (hover: hover) and (pointer: fine) {
+  :where(.app-shell *) { scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
+}
+
+/* ---- Responsive rhythm ---- */
+@media (max-width: 720px) {
+  :root { --font-size-title: 1.5rem; }
+  :where(.app-shell__content) :where(h1) { margin-bottom: var(--space-3); }
+}
+@media (prefers-reduced-motion: reduce) { :where(*) { scroll-behavior: auto; } }
