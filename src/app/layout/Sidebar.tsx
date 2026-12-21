@@ -3,7 +3,9 @@ import { NavLink } from "react-router-dom";
 import {
   ChevronsLeftIcon,
   FolderIcon,
+  HeartIcon,
   HomeIcon,
+  ListIcon,
   LibraryIcon,
   LocalIcon,
   OnlineIcon,
@@ -12,6 +14,7 @@ import {
 } from "./icons";
 import { usePane, SIDEBAR_COLLAPSED_WIDTH } from "@/app/context/PaneContext";
 import { ServicesMenu } from "./ServicesMenu";
+import { SidebarCollections } from "./SidebarCollections";
 import { Tooltip } from "@/app/components/Tooltip";
 import { useT, type TKey } from "@/lib/i18n";
 import "./Sidebar.css";
@@ -101,6 +104,20 @@ export function Sidebar() {
           ),
         )}
       </nav>
+
+      {/* 3.1.0 (Part XI): divider after the services/pages list, then Playlists and Favorites. */}
+      {!collapsed && <SidebarCollections />}
+      {collapsed && (
+        <div className="sidebar__collapsed-collections" role="group" aria-label="Playlists and favorites">
+          <hr className="sidebar-collections__divider" />
+          <Tooltip label="Playlists — expand sidebar" side="right">
+            <button type="button" className="sidebar__nav-item" aria-label="Playlists — expand sidebar" onClick={toggleCollapsed}><ListIcon /></button>
+          </Tooltip>
+          <Tooltip label="Favorites — expand sidebar" side="right">
+            <button type="button" className="sidebar__nav-item" aria-label="Favorites — expand sidebar" onClick={toggleCollapsed}><HeartIcon /></button>
+          </Tooltip>
+        </div>
+      )}
 
       {!collapsed && (
         <div className="sidebar__resize-handle" onMouseDown={onResizeStart} aria-hidden="true" />
