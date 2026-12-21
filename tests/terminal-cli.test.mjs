@@ -1,0 +1,14 @@
+import * as c from "../.build/cli.mjs"; import assert from "node:assert/strict";
+assert.deepEqual(c.parseLine('play "hello world" @youtube: x'),["play","hello world","@youtube:","x"]);
+assert.deepEqual(c.parseLine("a 'b c' d\\ e"),["a","b c","d e"]); assert.deepEqual(c.parseLine('  '),[]); assert.deepEqual(c.parseLine('x ""'),["x",""]);
+const calls=[]; const host = { playSearch:async q=>{calls.push(q);return "ok"}, togglePlay(){calls.push("t")}, setPlaying(v){calls.push("p"+v)}, next(){}, previous(){}, setVolume(n){calls.push("v"+n)}, getVolume:()=>50, nowPlaying:()=>"x", queueList:()=>[], libraryStats:()=>["1"], integrations:()=>["i"], systemInfo:async()=>["s"], runTool:async(t,a)=>t+":"+a.join("|"), whisperModels:async()=>["m"], clear(){calls.push("clear")} };
+let r = await c.runCli("help",host); assert.ok(r.some(l=>l.text.includes("play <query>")));
+r = await c.runCli("help play",host); assert.ok(r.some(l=>l.text.includes("@youtube")));
+await c.runCli("play @youtube: lofi mix",host); assert.equal(calls.at(-1),"@youtube: lofi mix");
+r = await c.runCli("volume 150",host); assert.equal(r[0].kind,"err"); r = await c.runCli("volume 60",host); assert.equal(calls.at(-1),"v60");
+r = await c.runCli("ytdlp --version",host); assert.equal(r[0].text,"ytdlp:--version"); r = await c.runCli("ytdlp",host); assert.equal(r[0].kind,"err");
+r = await c.runCli("plya x",host); assert.match(r[0].text,/Did you mean: play/); r = await c.runCli("ai x",host); assert.equal(r[0].kind,"err");
+c.registerCommandDocs("my-ext",[{name:"zap",usage:"zap",summary:"Zaps."}]); r = await c.runCli("help",host); assert.ok(r.some(l=>l.text.includes("[my-ext]"))); r = await c.runCli("help zap",host); assert.equal(r[0].text,"zap");
+c.unregisterCommandDocs("my-ext"); assert.ok(!c.allCommandDocs().some(d=>d.name==="zap"));
+const bad={...host, runTool:async()=>{throw new Error("yt-dlp is a desktop-only tool")}}; r = await c.runCli("ytdlp -v",bad); assert.equal(r[0].kind,"err");
+console.log("cli tests passed");
