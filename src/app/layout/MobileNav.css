@@ -36,3 +36,9 @@
 .mobile-nav__tab svg { width: 22px; height: 22px; }
 .mobile-nav__tab.active { color: var(--color-accent); }
 .mobile-nav__tab:active { transform: scale(0.92); background: var(--color-hover); }
+
+/* 3.1.0 (Part III): prototype shows five destinations at once — tabs take a fifth of the bar (the rest stay one swipe away),
+   with slightly larger icons and compact labels. */
+.mobile-nav__tab { flex: 1 0 20%; min-width: 64px; }
+.mobile-nav__tab svg { width: 24px; height: 24px; }
+.mobile-nav__tab span { font-size: 11px; line-height: 1.1; }
