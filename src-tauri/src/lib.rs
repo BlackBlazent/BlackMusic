@@ -2,8 +2,11 @@ mod audio_tools;
 mod file_open;
 mod importer;
 mod lan_room;
+mod extensions;
 mod metadata;
+mod terminal;
 mod tools;
+// `Manager` provides `app.path()` / `get_webview_window()`; which of those a given platform build calls differs, so the import can look unused on one target.
 #[allow(unused_imports)]
 use tauri::Manager;
 #[cfg(desktop)]
@@ -83,6 +86,7 @@ pub fn run() {
             tools::tool_import,
             tools::tool_reset,
             tools::whisper_list_models,
+            tools::whisper_cancel_download,
             tools::whisper_download_model,
             tools::whisper_import_model,
             tools::whisper_delete_model,
@@ -95,6 +99,20 @@ pub fn run() {
             audio_tools::default_music_dirs,
             lan_room::lan_room_start,
             lan_room::lan_room_stop,
+            terminal::terminal_shells,
+            terminal::terminal_tools,
+            terminal::terminal_spawn,
+            terminal::terminal_write,
+            terminal::terminal_kill,
+            terminal::terminal_list_dir,
+            terminal::terminal_roots,
+            extensions::ext_store_put,
+            extensions::ext_store_get,
+            extensions::ext_store_list,
+            extensions::ext_store_remove,
+            extensions::ext_store_dir,
+            extensions::ext_exec,
+            extensions::ext_fetch,
         ])
         .setup(|_app| {
             // Dev builds aren't installed, so register the blackmusic:// scheme at runtime.
@@ -115,6 +133,10 @@ pub fn run() {
         .expect("error while building BlackMusic");
 
     app.run(|_handle, _event| {
+        // 3.1.0: never leave Playground-terminal shells running after the app is gone.
+        if let tauri::RunEvent::Exit = _event {
+            terminal::shutdown_all();
+        }
         // macOS / iOS deliver "Open with" through a native event rather than argv.
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         if let tauri::RunEvent::Opened { urls } = _event {
