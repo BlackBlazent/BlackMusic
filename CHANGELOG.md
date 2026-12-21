@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.1.0 — recovery, appearance, extensions
+
+- Playback: automatic recovery from decode/stream failures (retry → restart → next playable track), a real animated timeline control, active-play indicators everywhere, fixed `.aac` handling.
+- Appearance Engine: UI mode + Color Identity + Visual Skin, each independent with an explicit None; live preview.
+- Original SVG icon set; fallback artwork (still/animated) for tracks without covers; unified design-system rules.
+- Context menus (right-click / long-press) for Local, Home, Library and Online; Online playlists stored on-device; Sidebar Playlists and Favorites; Favorites keep their source.
+- Mobile Dock Mode and a 3-second inactivity fade (also on the desktop dock); Global Playback is hidden on the Playground.
+- Persisted offline sign-in (non-secret marker, re-verified when back online).
+- Desktop: Playground terminal; RavenSyntha extension system (sandboxed, permission-checked) with a generator CLI, Settings management and the Music Recognition extension.
+- Build: desktop release workflow no longer depends on optional signing secrets; Android linker/Kotlin/Rust warning fixes; NDK aligned to 27.0.12077973.
+- Wording: user-facing text describes what BlackMusic is doing, not the internal tools behind it (Settings keeps technical configuration).
+
+See `docs/RAVENSYNTHA.md` for the extension system.
+
 ## 3.0.0 — stability and cross-platform update
 Full status and what you must supply: `REQUIREMENTS_3_0_0.md`.
 
