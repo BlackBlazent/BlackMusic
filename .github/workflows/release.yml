@@ -17,19 +17,10 @@ jobs:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
 
-    # FIX-07: OS code signing. Create these as GitHub repository secrets (Settings -> Secrets and variables -> Actions).
-    # Missing secrets do not fail the build — that platform is simply released UNSIGNED, and the "Signing status" step says so.
-    env:
-      # Windows (Authenticode .pfx):  base64 -w0 cert.pfx  ->  WINDOWS_CERTIFICATE ; its password -> WINDOWS_CERTIFICATE_PASSWORD
-      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-      # macOS (Developer ID Application .p12 + notarization)
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    # 3.1.0 — NO code signing and NO signing credentials anywhere in this workflow (owner decision: no signing budget).
+    # Every platform builds UNSIGNED, including macOS (.dmg) — the OS may warn on first launch, but the app can still be opened
+    # (macOS: right-click → Open; Windows SmartScreen: More info → Run anyway). Auto-update (latest.json) needs an updater key
+    # and is therefore not produced.
 
     strategy:
       fail-fast: false
@@ -96,74 +87,39 @@ jobs:
 
       # yt-dlp (downloaded), the whisper tiny model (downloaded), whisper-cli (compiled statically from source) and
       # the no-op open_explorer stand-in for non-Windows targets — see scripts/fetch-sidecars.mjs.
-      - name: Signing status (which OS signing secrets are present)
+      - name: Configure unsigned build (no signing credentials)
         shell: bash
         run: |
-          has() { [ -n "$1" ] && echo "present" || echo "MISSING (this build will be unsigned)"; }
-          if [ "$RUNNER_OS" = "Windows" ]; then echo "Windows certificate: $(has "$WINDOWS_CERTIFICATE")"; fi
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            echo "Apple certificate:   $(has "$APPLE_CERTIFICATE")"
-            echo "Apple notarization:  $(has "$APPLE_ID")"
-          fi
-          echo "Updater key:         $(has "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}")"
+          # createUpdaterArtifacts=true makes the bundler demand an updater private key and fail every platform without it,
+          # so it is switched off for CI (installers are still built and uploaded).
+          node -e "const fs=require('fs');const f='src-tauri/tauri.conf.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.bundle=c.bundle||{};c.bundle.createUpdaterArtifacts=false;fs.writeFileSync(f,JSON.stringify(c,null,2)+'\\n');console.log('Unsigned build: updater artifacts disabled for this run');"
 
-      - name: Import Windows code-signing certificate
-        if: runner.os == 'Windows' && env.WINDOWS_CERTIFICATE != ''
-        shell: pwsh
-        run: |
-          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
-          try {
-            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE.Trim()))
-            $securePwd = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
-            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $securePwd -ErrorAction Stop
-            $env:WINDOWS_CERTIFICATE_THUMBPRINT = $cert.Thumbprint
-            node scripts/ci-set-windows-signing.mjs
-          } catch {
-            # A wrong WINDOWS_CERTIFICATE_PASSWORD (or a damaged base64 value) used to fail the whole release. The installer is
-            # still built — unsigned — and this warning says why. Fix the two secrets to get a signed build.
-            Write-Host "::warning title=Windows code signing skipped::$($_.Exception.Message) - check the WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD secrets. Building UNSIGNED."
-          } finally {
-            if (Test-Path $pfx) { Remove-Item $pfx -Force }
-          }
-
-      # A macOS certificate secret that is set but not a valid Developer ID .p12 (e.g. empty, wrong base64 or wrong password) used to
-      # fail the whole build at "failed to import keychain certificate". Test it here; if it is unusable, blank every APPLE_* signing
-      # variable for the later steps so the .dmg is still built (unsigned). Free Apple IDs cannot produce a Developer ID certificate.
-      - name: Check macOS signing certificate
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          ok=0
-          if [ -n "$APPLE_CERTIFICATE" ]; then
-            kc="$RUNNER_TEMP/validate.keychain-db"
-            if echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/validate.p12" 2>/dev/null \
-               && security create-keychain -p "tmp-pass" "$kc" >/dev/null 2>&1 \
-               && security import "$RUNNER_TEMP/validate.p12" -k "$kc" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
-              ok=1
-            fi
-            rm -f "$RUNNER_TEMP/validate.p12"; security delete-keychain "$kc" >/dev/null 2>&1 || true
-          fi
-          if [ "$ok" = "1" ]; then
-            echo "macOS certificate is valid - the build will be signed."
-          else
-            echo "::warning title=macOS code signing skipped::No usable APPLE_CERTIFICATE secret (missing or not a valid .p12 / password). Building UNSIGNED."
-            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do echo "$v=" >> "$GITHUB_ENV"; done
-          fi
-
-      - name: Prepare bundled tools (yt-dlp, whisper.cpp, tiny model)
+      # 3.1.0 (Part XXI): the DEFAULT release is lightweight — no speech-model weights in the installer. Users download a model in
+      # Settings → Plug-ins & Tools. Nothing below fetches or bundles a model unless the repository variable BUNDLE_WHISPER_MODEL is set.
+      - name: Prepare bundled tools (yt-dlp, whisper.cpp) — no speech model
         shell: bash
         env:
           BUILD_WHISPER: "1"
           TAURI_TARGET: ${{ matrix.target }}
-        run: node scripts/fetch-sidecars.mjs
+        run: |
+          node scripts/bundle-model.mjs --clean
+          node scripts/fetch-sidecars.mjs
+
+      - name: Optional - bundle a speech model (only when repository variable BUNDLE_WHISPER_MODEL is set, e.g. "tiny")
+        if: ${{ vars.BUNDLE_WHISPER_MODEL != '' }}
+        shell: bash
+        env:
+          TAURI_TARGET: ${{ matrix.target }}
+          MODEL_ID: ${{ vars.BUNDLE_WHISPER_MODEL }}
+        run: |
+          node scripts/fetch-sidecars.mjs --if-missing --with-model="$MODEL_ID"
+          node scripts/bundle-model.mjs "$MODEL_ID"
+          echo "BM_EXTRA_ARGS=--config src-tauri/tauri.bundled-model.conf.json" >> "$GITHUB_ENV"
 
       - name: Build and publish Tauri application
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Updater signing (must match the pubkey in tauri.conf.json)
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Compiled INTO the app by Vite — only public-safe values belong here.
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
@@ -178,11 +134,22 @@ jobs:
           releaseBody: |
             ## BlackMusic ${{ github.ref_name }}
 
-            Downloads: Windows (MSI / NSIS), Linux (AppImage / deb), macOS Intel and Apple Silicon (dmg).
+            Downloads: Windows (MSI / NSIS), Linux (AppImage / deb), macOS Intel and Apple Silicon (dmg). All builds are unsigned.
           # NOT a draft: GitHub's /releases/latest/download/latest.json ignores drafts, so a draft release made every
           # in-app "Check for updates" fail. Set this back to true only if you publish manually right after the build.
           releaseDraft: false
           prerelease: false
           generateReleaseNotes: true
-          uploadUpdaterJson: true
-          args: ${{ matrix.args }}
+          uploadUpdaterJson: false
+          args: ${{ matrix.args }} ${{ env.BM_EXTRA_ARGS }}
+
+      # 3.1.0 (21.4/21.7): record the real installer sizes so the lightweight vs model-bundled comparison is evidence, not a guess.
+      - name: Record installer sizes
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Installer sizes — ${{ matrix.name }} (model bundled: ${{ vars.BUNDLE_WHISPER_MODEL != '' && vars.BUNDLE_WHISPER_MODEL || 'no' }})"
+            find src-tauri/target -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" \) -path "*bundle*" 2>/dev/null \
+              | while read -r f; do printf -- "- %s — %s MB\n" "$(basename "$f")" "$(( $(stat -c%s "$f" 2>/dev/null || stat -f%z "$f") / 1048576 ))"; done
+          } >> "$GITHUB_STEP_SUMMARY"
