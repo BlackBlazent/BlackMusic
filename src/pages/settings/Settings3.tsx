@@ -10,6 +10,7 @@ import { isMobileOs } from "@/lib/useIsMobile";
 import { SEEK_ANIMATIONS, useSeekAnimation } from "@/lib/seekAnimation";
 import { useSharedSetting } from "@/lib/sharedSetting";
 import { useFolders } from "@/app/context/FoldersContext";
+import { setFallbackArt, useFallbackArtSettings } from "@/lib/fallbackArt";
 
 /** Hosted copy of docs/legal/PRIVACY_POLICY_AND_TERMS.md. Set VITE_LEGAL_URL to the BlackMusic Centric Website page once published. */
 const LEGAL_URL = (import.meta.env.VITE_LEGAL_URL as string | undefined) || "https://www-blackblazent-com.vercel.app/blackmusic/privacy";
@@ -103,6 +104,7 @@ export function PlaybackLookSection() {
   const [anim, setAnim] = useSeekAnimation();
   const [fsFull, setFsFull] = useSharedSetting<boolean>("fullscreenControls", true);
   const [shine, setShine] = useSharedSetting<boolean>("onlineArtShine", true);
+  const fallbackArt = useFallbackArtSettings();
   return (
     <section className="settings__section">
       <h2>Playback look</h2>
@@ -130,6 +132,20 @@ export function PlaybackLookSection() {
           <span className="settings__integration-desc">A soft light sweeps across album art on the Online page.</span>
         </div>
         <Switch checked={shine} onChange={setShine} label="Toggle album art shine" />
+      </div>
+      <div className="settings__integration-row">
+        <div>
+          <span className="settings__integration-name">Fallback artwork</span>
+          <span className="settings__integration-desc">Show the BlackMusic portrait for tracks that have no cover art, instead of the placeholder icon.</span>
+        </div>
+        <Switch checked={fallbackArt.enabled} onChange={(v) => setFallbackArt({ enabled: v })} label="Toggle fallback artwork" />
+      </div>
+      <div className="settings__integration-row">
+        <div>
+          <span className="settings__integration-name">Animate fallback artwork</span>
+          <span className="settings__integration-desc">Use the glowing animated version. Stays still when your device asks for reduced motion.</span>
+        </div>
+        <Switch checked={fallbackArt.animated} onChange={(v) => setFallbackArt({ animated: v })} label="Toggle animated fallback artwork" />
       </div>
     </section>
   );
