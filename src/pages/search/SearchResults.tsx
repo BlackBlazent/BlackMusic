@@ -11,6 +11,8 @@ import { isSpotifyTrackId } from "@/lib/services/spotifyPlayerBridge";
 import { parseSearchQuery } from "./parseSearchQuery";
 import { runSearch, type SearchPayload } from "./searchProviders";
 import "./SearchResults.css";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
+import { FallbackArt } from "@/app/components/FallbackArt";
 
 const PAGE_TARGETS: Record<string, string> = {
   home: "/", playground: "/playground", local: "/local", online: "/online", library: "/library", folder: "/folder", folders: "/folder", settings: "/settings",
@@ -114,13 +116,13 @@ function TrackRows({ tracks, onPlay, playable }: { tracks: Track[]; onPlay: (t: 
         return (
           <div key={track.id} className="search-results__track" data-unplayable={!ok} onDoubleClick={() => ok && onPlay(track)}>
             <button type="button" disabled={!ok} onClick={() => ok && onPlay(track)} aria-label={`Play ${track.title}`}>
-              {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <PlaygroundIcon />}
+              {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <FallbackArt fallback={<PlaygroundIcon />} />}
             </button>
-            <span className="search-results__track-title">{track.title}</span>
+            <span className="search-results__track-title"><PlayingIndicator trackId={track.id} /> {track.title}</span>
             <span>{track.artist}</span>
             <span>{track.album || track.provider || ""}</span>
             <span>{formatDuration(track.duration)}</span>
-            <button type="button" data-active={isFavorite(track.id)} onClick={() => toggleFavorite(track.id)} aria-label="Toggle favorite">
+            <button type="button" data-active={isFavorite(track.id)} onClick={() => toggleFavorite(track.id, track)} aria-label="Toggle favorite">
               <HeartIcon />
             </button>
           </div>
@@ -248,7 +250,7 @@ export function SearchResults() {
               <div className="search-results__list">
                 {remote.songs.map((s) => (
                   <div key={s.id} className="search-results__track" role="link" tabIndex={0} onClick={() => void openUrl(s.url)}>
-                    {s.thumbnail ? <img src={s.thumbnail} alt="" /> : <PlaygroundIcon />}
+                    {s.thumbnail ? <img src={s.thumbnail} alt="" /> : <FallbackArt fallback={<PlaygroundIcon />} />}
                     <span className="search-results__track-title">{s.title}</span>
                     <span>{s.artist}</span>
                     <span>{s.album ?? ""}</span>
