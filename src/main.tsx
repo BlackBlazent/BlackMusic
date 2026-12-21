@@ -4,6 +4,8 @@ import "./styles/tokens.css";
 import "./styles/reset.css";
 import "./styles/interactive.css";
 import "./styles/mobile.css";
+import "./styles/design-system.css";
+import "./styles/skins.css";
 import { isPipWindow } from "@/lib/pip/pipBridge";
 import { installMobileLock } from "@/lib/mobileLock";
 import { AppErrorBoundary } from "@/app/components/ErrorScreens";
