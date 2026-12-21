@@ -1,31 +1,99 @@
-/* FEAT-04 — progress bar animations. The wrapper carries data-seek-anim and --seek-progress. */
-[data-seek-anim]:not([data-seek-anim="classic"]) { position: relative; }
-[data-seek-anim]:not([data-seek-anim="classic"])::after {
-  content: ""; position: absolute; left: 0; top: 50%; width: var(--seek-progress, 0%); pointer-events: none; transform: translateY(-50%);
-  background: var(--color-accent); border-radius: 999px;
-}
-[data-seek-anim="wavy"] input[type="range"], [data-seek-anim="zigzag"] input[type="range"] { background: var(--color-surface-raised) !important; }
+/* 3.1.0 — The timeline is ONE element: <input type="range" class="timeline-slider" data-anim="…">.
+   The animation runs on that input's own track pseudo-element (the part that seeks), clipped to the real played width with a mask.
+   --seek-ratio (0..1) is written by TimelineSlider on every frame. Replaces the 3.0.0 decorative ::after layer. */
 
-[data-seek-anim="wavy"]::after {
-  height: 12px; border-radius: 0;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 6 Q6 0 12 6 T24 6' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 0 / 24px 12px;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 6 Q6 0 12 6 T24 6' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 0 / 24px 12px;
-  animation: seek-wave 1s linear infinite;
+.timeline-slider {
+  --tl-thumb: 14px;
+  --tl-h: 16px;
+  --tl-rail: var(--color-surface-raised, rgba(255, 255, 255, 0.14));
+  --tl-fill: var(--color-accent, #ff2d6f);
+  /* Where the fill ends = the thumb's centre: thumb/2 + (width - thumb) * ratio. */
+  --tl-edge: calc(var(--tl-thumb) / 2 + (100% - var(--tl-thumb)) * var(--seek-ratio, 0));
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--tl-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+  background: linear-gradient(var(--tl-rail), var(--tl-rail)) center / 100% 4px no-repeat;
 }
-[data-seek-anim="zigzag"]::after {
-  height: 12px; border-radius: 0;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 10 L4 2 L12 10 L16 2' fill='none' stroke='black' stroke-width='2.5' stroke-linejoin='miter'/%3E%3C/svg%3E") repeat-x 0 0 / 16px 12px;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 10 L4 2 L12 10 L16 2' fill='none' stroke='black' stroke-width='2.5' stroke-linejoin='miter'/%3E%3C/svg%3E") repeat-x 0 0 / 16px 12px;
-  animation: seek-zig 0.8s linear infinite;
+.timeline-slider:disabled { opacity: 0.5; cursor: default; }
+.timeline-slider:focus-visible { outline: 2px solid var(--tl-fill); outline-offset: 3px; border-radius: 4px; }
+
+/* ---- Track (WebKit / Blink: WebView2, Android WebView, WKWebView, WebKitGTK) ---- */
+.timeline-slider::-webkit-slider-runnable-track {
+  height: var(--tl-h);
+  background: linear-gradient(var(--tl-fill), var(--tl-fill)) center / 100% 4px no-repeat;
+  border-radius: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 var(--tl-edge), transparent var(--tl-edge));
+          mask-image: linear-gradient(90deg, #000 var(--tl-edge), transparent var(--tl-edge));
 }
-[data-seek-anim="flash"]::after { height: 6px; box-shadow: 0 0 10px var(--color-accent); animation: seek-flash 0.9s ease-in-out infinite; }
-[data-seek-anim="dissolve"]::after {
-  height: 6px; background: linear-gradient(90deg, var(--color-accent), transparent 92%);
-  -webkit-mask: linear-gradient(90deg, #000 40%, transparent); mask: linear-gradient(90deg, #000 40%, transparent);
-  animation: seek-dissolve 2.2s ease-in-out infinite;
+.timeline-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--tl-thumb);
+  height: var(--tl-thumb);
+  margin-top: calc((var(--tl-h) - var(--tl-thumb)) / 2);
+  border-radius: 50%;
+  background: var(--tl-fill);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
+  box-shadow: 0 0 0 0 transparent;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
-@keyframes seek-wave { to { -webkit-mask-position: 24px 0; mask-position: 24px 0; } }
-@keyframes seek-zig { to { -webkit-mask-position: 16px 0; mask-position: 16px 0; } }
-@keyframes seek-flash { 0%, 100% { opacity: 1; filter: brightness(1.5); } 50% { opacity: 0.45; filter: brightness(0.9); } }
-@keyframes seek-dissolve { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { [data-seek-anim]::after { animation: none !important; } }
+.timeline-slider:active::-webkit-slider-thumb { transform: scale(1.18); box-shadow: 0 0 10px var(--tl-fill); }
+
+/* ---- Firefox fallback: native played-part pseudo-element, still animated-free but correct ---- */
+.timeline-slider::-moz-range-track { height: 4px; background: var(--tl-rail); border-radius: 999px; }
+.timeline-slider::-moz-range-progress { height: 4px; background: var(--tl-fill); border-radius: 999px; }
+.timeline-slider::-moz-range-thumb { width: var(--tl-thumb); height: var(--tl-thumb); border-radius: 50%; background: var(--tl-fill); border: 2px solid rgba(255, 255, 255, 0.9); box-sizing: border-box; }
+
+/* ---- Styles. Classic = the defaults above. Shapes are alpha masks so they take the theme's accent colour. ---- */
+.timeline-slider[data-anim="wavy"]::-webkit-slider-runnable-track {
+  background: var(--tl-fill);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16' viewBox='0 0 24 16'%3E%3Cpath d='M0 8 Q6 1 12 8 T24 8' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(90deg, #000 var(--tl-edge), transparent var(--tl-edge));
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16' viewBox='0 0 24 16'%3E%3Cpath d='M0 8 Q6 1 12 8 T24 8' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(90deg, #000 var(--tl-edge), transparent var(--tl-edge));
+  -webkit-mask-size: 24px 16px, 100% 100%;           mask-size: 24px 16px, 100% 100%;
+  -webkit-mask-repeat: repeat-x, no-repeat;          mask-repeat: repeat-x, no-repeat;
+  -webkit-mask-position: 0 center, 0 0;              mask-position: 0 center, 0 0;
+  -webkit-mask-composite: source-in;                 mask-composite: intersect;
+  animation: tl-wave 1s linear infinite;
+}
+.timeline-slider[data-anim="zigzag"]::-webkit-slider-runnable-track {
+  background: var(--tl-fill);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M0 8 L4 2 L12 14 L16 8' fill='none' stroke='black' stroke-width='2.6' stroke-linejoin='miter'/%3E%3C/svg%3E"), linear-gradient(90deg, #000 var(--tl-edge), transparent var(--tl-edge));
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M0 8 L4 2 L12 14 L16 8' fill='none' stroke='black' stroke-width='2.6' stroke-linejoin='miter'/%3E%3C/svg%3E"), linear-gradient(90deg, #000 var(--tl-edge), transparent var(--tl-edge));
+  -webkit-mask-size: 16px 16px, 100% 100%;           mask-size: 16px 16px, 100% 100%;
+  -webkit-mask-repeat: repeat-x, no-repeat;          mask-repeat: repeat-x, no-repeat;
+  -webkit-mask-position: 0 center, 0 0;              mask-position: 0 center, 0 0;
+  -webkit-mask-composite: source-in;                 mask-composite: intersect;
+  animation: tl-zig 0.8s linear infinite;
+}
+.timeline-slider[data-anim="flash"]::-webkit-slider-runnable-track {
+  background: linear-gradient(var(--tl-fill), var(--tl-fill)) center / 100% 6px no-repeat;
+  animation: tl-flash 0.9s ease-in-out infinite;
+}
+.timeline-slider[data-anim="flash"]::-webkit-slider-thumb { box-shadow: 0 0 10px var(--tl-fill); }
+.timeline-slider[data-anim="dissolve"]::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--tl-fill) 0%, rgba(255, 255, 255, 0.75) 50%, var(--tl-fill) 100%) 0 center / 220% 6px no-repeat;
+  animation: tl-dissolve 2.2s ease-in-out infinite;
+}
+
+@keyframes tl-wave { to { -webkit-mask-position: 24px center, 0 0; mask-position: 24px center, 0 0; } }
+@keyframes tl-zig { to { -webkit-mask-position: 16px center, 0 0; mask-position: 16px center, 0 0; } }
+@keyframes tl-flash { 0%, 100% { opacity: 1; filter: brightness(1.55); } 50% { opacity: 0.45; filter: brightness(0.9); } }
+@keyframes tl-dissolve { 0%, 100% { background-position: 0 center; opacity: 1; } 50% { background-position: 100% center; opacity: 0.4; } }
+@keyframes tl-buffer { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* Not playing → the motion stops where it is. Buffering → a slow pulse in place (no forward motion). */
+.timeline-slider[data-playing="false"]::-webkit-slider-runnable-track { animation-play-state: paused; }
+.timeline-slider[data-buffering="true"]::-webkit-slider-runnable-track { animation: tl-buffer 1.1s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-slider::-webkit-slider-runnable-track { animation: none !important; }
+}
