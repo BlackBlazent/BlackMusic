@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "id": "raven.music-recognition",
+  "name": "Music Recognition",
+  "version": "1.0.0",
+  "description": "Identify songs from their audio and fix missing or meaningless tags.",
+  "longDescription": "SETUP (technical): fingerprints a track on your computer with Chromaprint's fpcalc, asks AcoustID which recording it is, and reads the details from MusicBrainz. When the audio isn't recognised and BlackMusic has lyrics for the track, it can try a lower-confidence match from a few lyric lines. Results appear here to copy, or open in BlackMusic's tag editor where you review and confirm — your files are never changed automatically. Free services have limits: very recent releases, noisy recordings, unusual edits, TikTok-style audio, some OPM recordings and anything missing from the AcoustID/MusicBrainz databases may not be found. Needs fpcalc installed and a free AcoustID application key.",
+  "author": "BlackMusic",
+  "license": "MIT",
+  "icon": "icon.svg",
+  "stack": ["javascript"],
+  "entryModes": ["ui", "cli"],
+  "targets": ["playground"],
+  "capabilities": ["playback.read", "library.read", "filmstrip.read", "metadata.write", "lyrics.read", "ui.container", "events.app", "process.exec", "network.http", "storage"],
+  "permissions": { "exec": ["fpcalc"], "network": ["api.acoustid.org", "musicbrainz.org", "genius.com"] },
+  "platforms": ["desktop"],
+  "main": "index.js",
+  "cli": {
+    "commands": [
+      { "name": "recognize", "usage": "recognize [track id or title words]", "summary": "Identify a track (the current one by default).", "details": "Fingerprints the file locally, asks AcoustID, then reads MusicBrainz. Ends with a machine-readable 'json:' line. Nothing is written to your files.", "examples": ["recognize", "recognize 283779o2sjehkw"] },
+      { "name": "recognize-lyrics", "usage": "recognize-lyrics", "summary": "Fallback: guess the song from lines of the current track's lyrics.", "details": "Lower confidence than fingerprinting. Needs lyrics for the current track (the Lyrics overlay can generate them from audio)." }
+    ]
+  },
+  "configuration": [
+    { "key": "acoustidKey", "type": "string", "label": "AcoustID application key", "secret": true, "description": "Free at acoustid.org/new-application" }
+  ],
+  "engines": { "blackmusic": ">=3.1.0" }
+}
