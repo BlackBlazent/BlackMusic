@@ -6,7 +6,7 @@ import { useClickOutside } from "@/lib/useClickOutside";
 import { openInFileExplorer } from "@/lib/openInFileExplorer";
 import { isTauri } from "@/lib/platform";
 import { isMobileOs } from "@/lib/useIsMobile";
-import { isInside } from "@/lib/library/pathUtils";
+import { directSubfolders, isInside } from "@/lib/library/pathUtils";
 import { usePersistentState } from "@/lib/usePersistentState";
 import { useManualPromotions } from "@/app/context/PromotionsContext";
 import { PromotionFolderCard } from "@/app/components/Promotion";
@@ -19,7 +19,9 @@ import { APP_VERSION } from "@/lib/appVersion";
 import { formatBytes } from "@/lib/formatBytes";
 import { syncTag, useSyncedFolders } from "@/lib/sync/syncedFolders";
 import "./Folder.css";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
 
+import { FallbackArt } from "@/app/components/FallbackArt";
 const VIEW_STYLES = [
   "Cover Art View",
   "List View",
@@ -173,7 +175,7 @@ export function Folder() {
             {infos.map((info) => (
               <button key={info.folder} type="button" className="folder-compact" title={info.folder} onClick={() => openInFileExplorer(info.folder)}>
                 <FolderIcon />
-                <span className="folder-compact__name">{info.name}</span>
+                <span className="folder-compact__name"><PlayingIndicator ids={info.tracks.map((x) => x.id)} /> {info.name}</span>
                 <span className="folder-compact__count">{scanning ? "…" : info.count}</span>
               </button>
             ))}
@@ -189,7 +191,7 @@ export function Folder() {
                 <header>
                   <FolderIcon />
                   <div>
-                    <h3>{info.name}</h3>
+                    <h3><PlayingIndicator ids={info.tracks.map((x) => x.id)} /> {info.name}</h3>
                     <p title={info.folder}>{info.folder}</p>
                   </div>
                   <div className="folder-detail__buttons">
@@ -214,6 +216,20 @@ export function Folder() {
                 {info.topArtists.length > 0 && (
                   <p className="folder-detail__artists">Top artists: {info.topArtists.slice(0, 5).map((a) => `${a.name} (${a.count})`).join(" · ")}</p>
                 )}
+                {(() => {
+                  const subs = directSubfolders(info.folder, info.tracks);
+                  return subs.length > 0 ? (
+                    <div className="folder-detail__subs">
+                      <h4>Subfolders</h4>
+                      <ul>
+                        {subs.slice(0, 8).map((sub) => (
+                          <li key={sub.path}><strong>{sub.name}</strong><span>{sub.count} audio · {formatBytes(sub.bytes)}</span></li>
+                        ))}
+                      </ul>
+                      {subs.length > 8 && <small>+{subs.length - 8} more</small>}
+                    </div>
+                  ) : null;
+                })()}
               </article>
             ))}
           </div>
@@ -274,7 +290,7 @@ export function Folder() {
           <div className="folder-page__tags">
             {infos.map((info) => (
               <section key={info.folder}>
-                <h3>{info.name}</h3>
+                <h3><PlayingIndicator ids={info.tracks.map((x) => x.id)} /> {info.name}</h3>
                 <div className="folder-tags__cloud">
                   <span className="folder-tag folder-tag--folder">{info.count} tracks</span>
                   {info.formats.map((f) => (
@@ -471,6 +487,16 @@ export function Folder() {
         </p>
       )}
 
+      {folders.length > 0 && !scanning && totals.bytes > 0 && infos.length > 0 && (
+        <div className="folder-storage" role="img" aria-label={`Storage by folder: ${infos.filter((i) => i.bytes > 0).map((i) => `${i.name} ${formatBytes(i.bytes)}`).join(", ")}`}>
+          <div className="folder-storage__bar">
+            {infos.filter((i) => i.bytes > 0).map((i, n) => (
+              <span key={i.folder} data-n={n % 5} style={{ flexGrow: i.bytes }} title={`${i.name} · ${formatBytes(i.bytes)}`} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {folders.length > 0 && <SubfolderStrip roots={folders} />}
 
       {syncedFolders.length > 0 && (
@@ -506,9 +532,9 @@ function FolderCard({ info, label, onRemove, onOpen }: { info: FolderInfo; label
   return (
     <div className="folder-card">
       <button type="button" className="folder-card__thumb" onClick={onOpen} title={info.folder}>
-        {info.art[0] ? <img src={info.art[0]} alt="" /> : <FolderIcon />}
+        {info.art[0] ? <img src={info.art[0]} alt="" /> : <FallbackArt fallback={<FolderIcon />} />}
       </button>
-      <span className="folder-card__name">{info.name}</span>
+      <span className="folder-card__name"><PlayingIndicator ids={info.tracks.map((x) => x.id)} /> {info.name}</span>
       <span className="folder-card__count">{label}</span>
       <button type="button" className="folder-card__remove" onClick={onRemove}>
         Remove
