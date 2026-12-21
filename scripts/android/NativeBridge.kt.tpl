@@ -9,7 +9,7 @@ import java.util.concurrent.Executors
 
 /**
  * Exposed to the web app as `window.BMNative` (see src/lib/mobileNative.ts). OPTIONAL native add-ons:
- *   - FFmpeg (audio only)  — present when native/android/ffmpeg-kit/*.aar was supplied at build time
+ *   - FFmpeg (audio only)  — present when an FFmpegKit .aar was supplied in native/android/ffmpeg-kit at build time
  *   - whisper.cpp          — present when native/android/whisper.cpp/ was supplied at build time
  * scripts/native-addons.mjs fills the __HAS_*__ flags and the code between the markers. Without the add-ons this class still compiles
  * and simply reports `{"ffmpeg":false,"whisper":false}`, so the app shows a clear message instead of failing.
