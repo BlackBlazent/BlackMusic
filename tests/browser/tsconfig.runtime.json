@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "es2022", "module": "es2022", "moduleResolution": "bundler", "lib": ["es2022","dom"], "strict": true, "outDir": "dist", "rootDir": "src", "baseUrl": ".", "paths": { "@/*": ["src/*"] }, "ignoreDeprecations": "6.0", "skipLibCheck": true, "noEmitOnError": false }, "files": ["src/lib/ravensyntha/manager.ts"] }
