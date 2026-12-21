@@ -7,6 +7,7 @@ import { FoldersProvider } from "@/app/context/FoldersContext";
 import { LibraryProvider } from "@/app/context/LibraryContext";
 import { FavoritesProvider } from "@/app/context/FavoritesContext";
 import { PlaylistsProvider } from "@/app/context/PlaylistsContext";
+import { OnlinePlaylistsProvider } from "@/app/context/OnlinePlaylistsContext";
 import { PlaybackHistoryProvider } from "@/app/context/PlaybackHistoryContext";
 import { PlaybackProvider } from "@/app/context/PlaybackContext";
 import { LiveSessionProvider } from "@/app/context/LiveSessionContext";
@@ -18,6 +19,7 @@ import { PromotionsProvider } from "@/app/context/PromotionsContext";
 import { AudioFxProvider } from "@/app/context/AudioFxContext";
 import { LyricsProvider } from "@/app/features/lyrics/context/LyricsContext";
 import { router } from "@/app/router";
+import { ExtensionsProvider } from "@/app/context/ExtensionsContext";
 
 export function App() {
   return (
@@ -32,6 +34,7 @@ export function App() {
                     <LibraryProvider>
                       <FavoritesProvider>
                         <PlaylistsProvider>
+                          <OnlinePlaylistsProvider>
                           <PlaybackHistoryProvider>
                             <PlaybackProvider>
                               <LiveSessionProvider>
@@ -39,7 +42,9 @@ export function App() {
                                 <PromotionsProvider>
                                   <PlayerUiProvider>
                                     <AudioFxProvider>
-                                      <RouterProvider router={router} />
+                                      <ExtensionsProvider>
+                                        <RouterProvider router={router} />
+                                      </ExtensionsProvider>
                                     </AudioFxProvider>
                                   </PlayerUiProvider>
                                 </PromotionsProvider>
@@ -47,6 +52,7 @@ export function App() {
                               </LiveSessionProvider>
                             </PlaybackProvider>
                           </PlaybackHistoryProvider>
+                          </OnlinePlaylistsProvider>
                         </PlaylistsProvider>
                       </FavoritesProvider>
                     </LibraryProvider>
