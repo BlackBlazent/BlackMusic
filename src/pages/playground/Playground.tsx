@@ -6,6 +6,7 @@ import { useFavorites } from "@/app/context/FavoritesContext";
 import { useLibrary } from "@/app/context/LibraryContext";
 import { usePlaylists } from "@/app/context/PlaylistsContext";
 import { usePlayerUi } from "@/app/context/PlayerUiContext";
+import { BmIcon } from "@/app/components/BmIcon";
 import { useNotifications } from "@/app/context/NotificationsContext";
 import { usePersistentState } from "@/lib/usePersistentState";
 import { useSharedSetting } from "@/lib/sharedSetting";
@@ -59,7 +60,10 @@ import { QueueStrip, type PlaylistFolder } from "./QueueStrip";
 import { LinkDropperModal } from "./LinkDropperModal";
 import type { Track } from "@/lib/types";
 import "./Playground.css";
+import { PlaygroundExtensions } from "./PlaygroundExtensions";
+import { setFilmstripTracks } from "@/lib/ravensyntha/filmstripStore";
 
+import { FallbackArt } from "@/app/components/FallbackArt";
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SLEEP_OPTIONS = [10, 15, 20, 30, 45, 60];
 const CROPS = [
@@ -190,6 +194,8 @@ export function Playground() {
   const activeIdx = filtered.findIndex((t) => t.id === currentTrack?.id);
   const windowStart = stripFilter.trim() || activeIdx < 0 ? 0 : Math.min(Math.max(0, Math.floor(activeIdx / 200) * 200 - 150), Math.max(0, filtered.length - STRIP_RENDER_LIMIT));
   const stripTracks = stripFilter.trim() ? filtered : filtered.slice(windowStart, windowStart + STRIP_RENDER_LIMIT);
+  // 3.1.0: let the extension hook "filmstrip.getTracks" see what the strip shows.
+  useEffect(() => { setFilmstripTracks(stripTracks); }, [stripTracks]);
 
   const onSelectFromStrip = (track: Track) => playTrack(track, openFolder ? filtered : layout.ordered);
 
@@ -346,7 +352,7 @@ export function Playground() {
           <button type="button" data-active={!ui.videoMode} onClick={() => ui.setVideoMode(false)}>
             Audio
           </button>
-          <Tooltip label="Finds the official video with yt-dlp (needs yt-dlp installed)" side="top">
+          <Tooltip label="Finds the official video (needs media support set up in Settings → Plug-ins & Tools)" side="top">
             <button type="button" data-active={ui.videoMode} onClick={() => ui.setVideoMode(true)}>
               Video
             </button>
@@ -359,7 +365,8 @@ export function Playground() {
           ) : currentTrack?.artworkUrl ? (
             <img ref={artImgRef} src={currentTrack.artworkUrl} alt="" />
           ) : (
-            <PlaygroundIcon className="playground__stage-placeholder" />
+            // 3.1.0 (all platforms): audio without album art shows the fallback art on the stage; with album art, the album art (above).
+            <span className="playground__stage-fallback"><FallbackArt fallback={<PlaygroundIcon className="playground__stage-placeholder" />} /></span>
           )}
           {ui.videoMode && !videoOnStage && (
             <div className="playground__stage-status">
@@ -444,7 +451,7 @@ export function Playground() {
           <button type="button" data-active={openPanel === "loop" || loopSection.enabled} onClick={() => togglePanel("loop")}><ScissorsIcon /></button>
         </Tooltip>
         <Tooltip label={currentTrack && isFavorite(currentTrack.id) ? "Unfavorite" : "Favorite"} side="top">
-          <button type="button" data-active={currentTrack ? isFavorite(currentTrack.id) : false} data-tone="pink" disabled={!currentTrack} onClick={() => currentTrack && toggleFavorite(currentTrack.id)}>
+          <button type="button" data-active={currentTrack ? isFavorite(currentTrack.id) : false} data-tone="pink" disabled={!currentTrack} onClick={() => currentTrack && toggleFavorite(currentTrack.id, currentTrack)}>
             <HeartIcon />
           </button>
         </Tooltip>
@@ -455,7 +462,7 @@ export function Playground() {
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Volume" />
         </div>
         <Tooltip label={fx.autoVolume ? "Auto Volume Adjust: on (dips in silent passages)" : "Auto Volume Adjust"} side="top">
-          <button type="button" data-active={fx.autoVolume} onClick={() => fx.setAutoVolume(!fx.autoVolume)} aria-label="Auto volume adjust">AV</button>
+          <button type="button" data-active={fx.autoVolume} onClick={() => fx.setAutoVolume(!fx.autoVolume)} aria-label="Auto volume adjust"><BmIcon name="auto-volume" /></button>
         </Tooltip>
         <Tooltip label="Mini player (floats over other apps)" side="top"> {/*<Tooltip label="Picture-in-picture" side="top">*/}
           <button type="button" data-active={ui.pipOpen} onClick={() => ui.setPipOpen(!ui.pipOpen)} disabled={!currentTrack}><PipIcon /></button>
@@ -479,7 +486,7 @@ export function Playground() {
           <button type="button" data-active={lyricsOpen} onClick={() => setLyricsOpen((v) => !v)}><CaptionsIcon /></button>
         </Tooltip>
         <Tooltip label="Add lyrics file (.lrc / .txt)" side="top">
-          <button type="button" disabled={!currentTrack} onClick={() => lyricsFileRef.current?.click()} aria-label="Add lyrics file">LYR</button>
+          <button type="button" disabled={!currentTrack} onClick={() => lyricsFileRef.current?.click()} aria-label="Add lyrics file"><BmIcon name="lyrics-file" /></button>
         </Tooltip>
         <input
           ref={lyricsFileRef}
@@ -493,7 +500,7 @@ export function Playground() {
           }}
         />
         <Tooltip label="Lyrics style" side="top">
-          <button type="button" data-active={openPanel === "lyrics-style"} onClick={() => togglePanel("lyrics-style")}>Aa</button>
+          <button type="button" aria-label="Lyrics style" data-active={openPanel === "lyrics-style"} onClick={() => togglePanel("lyrics-style")}><BmIcon name="lyrics-style" /></button>
         </Tooltip>
         <Tooltip label="Search the strip" side="top">
           <button type="button" data-active={filterOpen} onClick={() => setFilterOpen((v) => !v)}><SearchIcon /></button>
@@ -507,25 +514,27 @@ export function Playground() {
         <Tooltip label="Ambient mode" side="top">
           <button type="button" data-active={ui.ambient} onClick={() => ui.setAmbient(!ui.ambient)}><AmbientIcon /></button>
         </Tooltip>
-        <Tooltip label="Audio Cutter / Trimmer" side="top"><button type="button" data-active={openPanel === "cutter"} onClick={() => togglePanel("cutter")}>✂</button></Tooltip>
-        <Tooltip label="Volume Normalizer" side="top"><button type="button" data-active={openPanel === "normalizer" || fx.normalizer} onClick={() => togglePanel("normalizer")}>dB</button></Tooltip>
-        <Tooltip label="Focus Zones" side="top"><button type="button" data-active={openPanel === "zones" || fx.activeZoneId !== null} onClick={() => togglePanel("zones")}>FZ</button></Tooltip>
-        <Tooltip label="Pitch Shifter" side="top"><button type="button" data-active={openPanel === "pitch" || fx.pitch !== 0} onClick={() => togglePanel("pitch")}>#PS</button></Tooltip>
-        <Tooltip label="Meet Room / Session Share" side="top"><button type="button" data-active={liveOpen || Boolean(live.active)} onClick={() => setLiveOpen((v) => !v)} aria-label="Meet Room and Session Share">MR</button></Tooltip>
-        <Tooltip label="Equalizer" side="top"><button type="button" data-active={eqOpen || !eqIsFlat(fx.eq)} onClick={() => setEqOpen((v) => !v)} aria-label="Equalizer">EQ</button></Tooltip>
-        <Tooltip label="Audio Filters" side="top"><button type="button" data-active={openPanel === "filters" || Object.values(fx.filters).some(Boolean)} onClick={() => togglePanel("filters")}>FX</button></Tooltip>
-        <Tooltip label="Visualization Effects" side="top"><button type="button" data-active={openPanel === "viz" || vizOn} onClick={() => togglePanel("viz")}>VI</button></Tooltip>
-        <Tooltip label="Track Insights (BPM, key, energy)" side="top"><button type="button" data-active={openPanel === "insights"} onClick={() => togglePanel("insights")}>TI</button></Tooltip>
-        <Tooltip label="Radio Simulation" side="top"><button type="button" data-active={openPanel === "radio" || fx.radio} onClick={() => togglePanel("radio")}>FM</button></Tooltip>
-        <Tooltip label="Sound Mood Lighting (Hue)" side="top"><button type="button" data-active={openPanel === "mood" || fx.hueSync} onClick={() => togglePanel("mood")}>SML</button></Tooltip>
-        <Tooltip label="Deep Sleep Auto-Fader" side="top"><button type="button" data-active={openPanel === "deepsleep" || fx.deepSleep} onClick={() => togglePanel("deepsleep")}>zZ</button></Tooltip>
+        <Tooltip label="Audio Cutter / Trimmer" side="top"><button type="button" aria-label="Audio Cutter / Trimmer" data-active={openPanel === "cutter"} onClick={() => togglePanel("cutter")}><BmIcon name="cutter" /></button></Tooltip>
+        <Tooltip label="Volume Normalizer" side="top"><button type="button" aria-label="Volume Normalizer" data-active={openPanel === "normalizer" || fx.normalizer} onClick={() => togglePanel("normalizer")}><BmIcon name="normalizer" /></button></Tooltip>
+        <Tooltip label="Focus Zones" side="top"><button type="button" aria-label="Focus Zones" data-active={openPanel === "zones" || fx.activeZoneId !== null} onClick={() => togglePanel("zones")}><BmIcon name="focus-zones" /></button></Tooltip>
+        <Tooltip label="Pitch Shifter" side="top"><button type="button" aria-label="Pitch Shifter" data-active={openPanel === "pitch" || fx.pitch !== 0} onClick={() => togglePanel("pitch")}><BmIcon name="pitch" /></button></Tooltip>
+        <Tooltip label="Meet Room / Session Share" side="top"><button type="button" data-active={liveOpen || Boolean(live.active)} onClick={() => setLiveOpen((v) => !v)} aria-label="Meet Room and Session Share"><BmIcon name="meet-room" /></button></Tooltip>
+        <Tooltip label="Equalizer" side="top"><button type="button" data-active={eqOpen || !eqIsFlat(fx.eq)} onClick={() => setEqOpen((v) => !v)} aria-label="Equalizer"><BmIcon name="equalizer" /></button></Tooltip>
+        <Tooltip label="Audio Filters" side="top"><button type="button" aria-label="Audio Filters" data-active={openPanel === "filters" || Object.values(fx.filters).some(Boolean)} onClick={() => togglePanel("filters")}><BmIcon name="filters" /></button></Tooltip>
+        <Tooltip label="Visualization Effects" side="top"><button type="button" aria-label="Visualization Effects" data-active={openPanel === "viz" || vizOn} onClick={() => togglePanel("viz")}><BmIcon name="visualizer" /></button></Tooltip>
+        <Tooltip label="Track Insights (BPM, key, energy)" side="top"><button type="button" aria-label="Track Insights (BPM, key, energy)" data-active={openPanel === "insights"} onClick={() => togglePanel("insights")}><BmIcon name="insights" /></button></Tooltip>
+        <Tooltip label="Radio Simulation" side="top"><button type="button" aria-label="Radio Simulation" data-active={openPanel === "radio" || fx.radio} onClick={() => togglePanel("radio")}><BmIcon name="radio" /></button></Tooltip>
+        <Tooltip label="Sound Mood Lighting (Hue)" side="top"><button type="button" aria-label="Sound Mood Lighting (Hue)" data-active={openPanel === "mood" || fx.hueSync} onClick={() => togglePanel("mood")}><BmIcon name="mood" /></button></Tooltip>
+        <Tooltip label="Deep Sleep Auto-Fader" side="top"><button type="button" aria-label="Deep Sleep Auto-Fader" data-active={openPanel === "deepsleep" || fx.deepSleep} onClick={() => togglePanel("deepsleep")}><BmIcon name="deepsleep" /></button></Tooltip>
         <Tooltip label={sleepTimer ? `Sleep timer: ${sleepTimer.minutes} min` : "Sleep timer"} side="top">
           <button type="button" data-active={openPanel === "sleep" || Boolean(sleepTimer)} onClick={() => togglePanel("sleep")}><SleepIcon /></button>
         </Tooltip>
-        <Tooltip label={canDownload ? "Download this video (yt-dlp)" : "Turn on Video Mode and let a video load to download it"} side="top">
+        <Tooltip label={canDownload ? "Download this video" : "Turn on Video Mode and let a video load to download it"} side="top">
           <button type="button" data-active={openPanel === "download"} disabled={!canDownload} onClick={() => togglePanel("download")}><DownloadIcon /></button>
         </Tooltip>
       </section>
+      {/* 3.1.0 (Part VIII): Extensions row, between the secondary controls and the film strip. */}
+      <PlaygroundExtensions />
 
       {openPanel && (
         <AnchoredPopover anchorRef={rowRef} onClose={() => setOpenPanel(null)} title={PANEL_TITLES[openPanel]} width={openPanel === "lyrics-style" ? 520 : 420}>
@@ -602,7 +611,7 @@ export function Playground() {
 
           {openPanel === "download" && (
             <div className="playground__download">
-              <p className="playground__panel-note">Downloads the matched YouTube video with yt-dlp into your Downloads folder.</p>
+              <p className="playground__panel-note">Downloads the matched video into your Downloads folder.</p>
               <button type="button" className="playground__download-btn" onClick={onDownload} disabled={!canDownload || downloading}>
                 {downloading ? "Downloading…" : "Download video"}
               </button>
@@ -640,6 +649,7 @@ export function Playground() {
         onOpenQueue={() => setQueueOpen(true)}
       />
       </div>
+      {/* 3.1.0 (Part XIV): the terminal is NOT part of the Playground page — it lives in the app footer (see PlaygroundFooter). */}
 
       {queueOpen && <QueueWindow tracks={openFolder ? filtered : layout.ordered} currentTrackId={currentTrack?.id} onPlay={onSelectFromStrip} onClose={() => setQueueOpen(false)} />}
       {eqOpen && <EqualizerWindow onClose={() => setEqOpen(false)} />}
