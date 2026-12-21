@@ -1,0 +1,25 @@
+/* Host-drawn extension UI. Tokens only — extensions can't style anything, so every theme / identity / skin applies. */
+.xui { display: flex; flex-direction: column; gap: var(--space-2); }
+.xui--footer { flex-direction: row; align-items: center; gap: var(--space-3); }
+.xui__card { padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface-raised); border: 1px solid var(--color-border); min-width: 0; }
+.xui--footer .xui__card { padding: 0 var(--space-2); background: none; border: 0; }
+.xui__head { display: flex; align-items: center; gap: 6px; margin-bottom: var(--space-2); color: var(--color-text-muted); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.xui__heading { margin: 0 0 4px; }
+.xui__text { margin: 0; line-height: 1.4; word-break: break-word; }
+.xui__text[data-tone="muted"] { color: var(--color-text-muted); }
+.xui__text[data-tone="accent"] { color: var(--color-accent); }
+.xui__text[data-tone="error"] { color: #ff6b81; }
+.xui__button { padding: 6px 14px; border-radius: var(--radius-md); background: var(--color-accent-wash); color: var(--color-accent); font-weight: 600; }
+.xui__button:hover:not(:disabled) { background: var(--color-accent); color: #fff; }
+.xui__button:disabled { opacity: 0.45; }
+.xui__input { padding: 7px 10px; border-radius: var(--radius-md); background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); min-width: 0; }
+.xui__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.xui__column { display: flex; flex-direction: column; gap: var(--space-2); }
+.xui__progress { position: relative; height: 8px; border-radius: 4px; background: var(--color-border); }
+.xui__progress > span { display: block; height: 100%; border-radius: 4px; background: var(--color-accent); }
+.xui__progress > small { position: absolute; top: 12px; left: 0; color: var(--color-text-muted); font-size: 0.72rem; }
+.xui__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.xui__list li > button, .xui__list li { display: flex; flex-direction: column; text-align: left; padding: 5px 8px; border-radius: var(--radius-sm); color: var(--color-text); }
+.xui__list li > button:hover { background: var(--color-hover); }
+.xui__list small { color: var(--color-text-muted); }
+.app-shell__ext { margin: var(--space-3) var(--space-4) 0; }
