@@ -88,6 +88,7 @@ fn write_wav_i16(path: &Path, sample_rate: u32, channels: u16, data: &[i16]) -> 
 fn to_i16(x: f32) -> i16 { (x.clamp(-1.0, 1.0) * 32767.0) as i16 }
 
 /// Mono, 16 kHz, 16-bit PCM — what whisper.cpp expects.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn decode_to_wav_16k(src: &str, dest: &Path) -> Result<(), String> {
     let d = decode_file(src)?;
     let mono: Vec<f32> = d.samples.chunks(d.channels).map(|f| f.iter().sum::<f32>() / d.channels as f32).collect();
