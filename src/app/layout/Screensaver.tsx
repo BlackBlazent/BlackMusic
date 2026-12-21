@@ -3,6 +3,7 @@ import { usePlayback } from "@/app/context/PlaybackContext";
 import { StageCanvas } from "@/pages/playground/StageCanvas";
 import { Overlay } from "@/app/overlay/Overlay";
 import { useScreensaver } from "@/lib/personalization";
+import { fallbackArtSrc, useFallbackArtSettings } from "@/lib/fallbackArt";
 import "./Screensaver.css";
 
 /**
@@ -13,6 +14,8 @@ import "./Screensaver.css";
 export function ScreensaverHost() {
   const [cfg] = useScreensaver();
   const { isPlaying, currentTrack } = usePlayback();
+  const fallbackSettings = useFallbackArtSettings();
+  const backdropSrc = currentTrack?.artworkUrl ?? fallbackArtSrc(fallbackSettings, typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
   const [active, setActive] = useState(false);
   const lastInput = useRef(Date.now());
   const shownAt = useRef(0);
@@ -45,7 +48,7 @@ export function ScreensaverHost() {
   return (
     <Overlay layer="screensaver">
       <div className="screensaver" role="presentation">
-        {currentTrack?.artworkUrl && <div className="screensaver__backdrop" style={{ backgroundImage: `url("${currentTrack.artworkUrl}")` }} />}
+        {backdropSrc && <div className="screensaver__backdrop" style={{ backgroundImage: `url("${backdropSrc}")` }} />}
         <StageCanvas mode={cfg.mode} className="screensaver__canvas" />
         {cfg.showTrackInfo && currentTrack && (
           <div className="screensaver__info">
