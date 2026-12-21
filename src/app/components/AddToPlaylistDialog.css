@@ -1,0 +1,9 @@
+.add-to-playlist { width: min(420px, 92vw); max-height: 80vh; display: flex; flex-direction: column; }
+.add-to-playlist__list { overflow-y: auto; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); min-height: 0; }
+.add-to-playlist__item { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text); text-align: left; }
+.add-to-playlist__item:hover { background: var(--color-accent-wash); }
+.add-to-playlist__item small, .add-to-playlist__empty { color: var(--color-text-muted); }
+.add-to-playlist__new { display: flex; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--color-border); }
+.add-to-playlist__new input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border); }
+.add-to-playlist__new button { padding: 8px 14px; border-radius: var(--radius-md); background: var(--color-accent); color: #fff; font-weight: 600; }
+.add-to-playlist__new button:disabled { opacity: 0.45; }
