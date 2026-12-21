@@ -3,6 +3,9 @@ import { FloatingWindow } from "@/app/components/FloatingWindow";
 import { formatDuration } from "@/lib/formatDuration";
 import type { Track } from "@/lib/types";
 import "./QueueWindow.css";
+import { BmIcon } from "@/app/components/BmIcon";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
+import { FallbackArt } from "@/app/components/FallbackArt";
 
 type SortKey = "queue" | "az" | "genre" | "artist" | "album" | "folder";
 const SORTS: { id: SortKey; label: string }[] = [
@@ -67,7 +70,7 @@ export function QueueWindow({ tracks, currentTrackId, onPlay, onClose }: { track
     <FloatingWindow title={`Queue · ${rows.length.toLocaleString()}`} onClose={onClose} width={440} height={560}>
       <div className="qwin__tools">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by title, artist or album…" aria-label="Search the queue" />
-        <button type="button" onClick={jumpToPlaying} title="Scroll to the playing song">◎</button>
+        <button type="button" onClick={jumpToPlaying} title="Scroll to the playing song" aria-label="Scroll to the playing song"><BmIcon name="locate" size={16} /></button>
       </div>
       <div className="qwin__sorts" role="tablist" aria-label="Sort queue">
         {SORTS.map((s) => (
@@ -89,8 +92,8 @@ export function QueueWindow({ tracks, currentTrackId, onPlay, onClose }: { track
                 onClick={() => onPlay(t)}
                 title={`${t.title} — ${t.artist}`}
               >
-                <span className="qwin__thumb">{t.artworkUrl ? <img src={t.artworkUrl} alt="" loading="lazy" /> : "♪"}</span>
-                <span className="qwin__text"><strong>{t.title}</strong><small>{sort === "folder" ? folderOf(t) : sort === "genre" && t.genre ? `${t.genre} · ${t.artist}` : t.artist}</small></span>
+                <span className="qwin__thumb">{t.artworkUrl ? <img src={t.artworkUrl} alt="" loading="lazy" /> : <FallbackArt fallback="♪" />}</span>
+                <span className="qwin__text"><strong><PlayingIndicator trackId={t.id} /> {t.title}</strong><small>{sort === "folder" ? folderOf(t) : sort === "genre" && t.genre ? `${t.genre} · ${t.artist}` : t.artist}</small></span>
                 <span className="qwin__dur">{formatDuration(t.duration)}</span>
               </button>
             ))}
