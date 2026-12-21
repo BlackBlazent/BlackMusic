@@ -34,6 +34,8 @@ export const DEFAULT_DOCK: DockSettings = {
   pages: { home: true, playground: true, local: true, online: true, library: true, folder: true, settings: true, playback: true },
 };
 export const useDock = () => useSharedSetting<DockSettings>("dock", DEFAULT_DOCK);
+/** 3.1.0 (Part VII): mobile Dock Mode — floating top bar, a services/pages rail, and playback merged with the tab bar; auto-fades after 3 s. */
+export const useMobileDock = () => useSharedSetting<boolean>("mobileDock", false);
 
 export interface ScreensaverSettings {
   enabled: boolean;
