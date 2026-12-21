@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { useLastfmUser, useBanner, useButtonMotion, useCoverEffect, useDock, useScreensaver, DEFAULT_BANNER, type DockEdge } from "@/lib/personalization";
+import { useLastfmUser, useBanner, useButtonMotion, useCoverEffect, useDock, useMobileDock, useScreensaver, DEFAULT_BANNER, type DockEdge } from "@/lib/personalization";
 import { LANGUAGES, useLanguage, useT } from "@/lib/i18n";
 import { VIZ_MODES } from "@/lib/audio/visualizers";
 import { isTauri } from "@/lib/platform";
 import { isMobileOs } from "@/lib/useIsMobile";
 import { nativeCapabilities } from "@/lib/mobileNative";
-import { downloadModel, deleteModel, getActiveModel, importModel, listModels, setActiveModel, type WhisperModel } from "@/lib/whisper";
+import { cancelModelDownload, downloadModel, deleteModel, getActiveModel, importModel, listModels, setActiveModel, type WhisperModel } from "@/lib/whisper";
 import { importTool, resetTool, toolStatus, updateYtDlp, type ToolStatus } from "@/lib/tools/ytdlpRunner";
 import { useNotifications } from "@/app/context/NotificationsContext";
 import "./PersonalizationSections.css";
@@ -98,6 +98,7 @@ export function PersonalizationSection() {
   const [cover, setCover] = useCoverEffect();
   const [motion, setMotion] = useButtonMotion();
   const [dock, setDock] = useDock();
+  const [mobileDock, setMobileDock] = useMobileDock();
   const [saver, setSaver] = useScreensaver();
   const [lastfmUser, setLastfmUser] = useLastfmUser();
   const mobile = isMobileOs();
@@ -116,6 +117,15 @@ export function PersonalizationSection() {
         <Field label="Last.fm username (shows your scrobble history under Online → Last.fm)">
           <input type="text" value={lastfmUser} placeholder="your-username" onChange={(e) => setLastfmUser(e.target.value)} />
         </Field>
+
+        {mobile && (
+          <>
+            <h3>Dock Mode</h3>
+            <label className="pers__check">
+              <input type="checkbox" checked={mobileDock} onChange={(e) => setMobileDock(e.target.checked)} /> Dock Mode — a floating top bar, a rail for services and pages, and playback merged with the tabs. Navigation fades after 3 seconds without use; touch the top, left or bottom edge of the screen to bring it back.
+            </label>
+          </>
+        )}
 
         {!mobile && (
           <>
@@ -235,6 +245,7 @@ export function PluginsToolsSection() {
   const [models, setModels] = useState<WhisperModel[]>([]);
   const [active, setActive] = useState("tiny");
   const [progress, setProgress] = useState<Record<string, number>>({});
+  const [failed, setFailed] = useState<Record<string, string>>({});
 
   const load = useCallback(() => {
     void listModels().then(setModels);
@@ -254,17 +265,29 @@ export function PluginsToolsSection() {
   }
 
   const download = async (m: WhisperModel) => {
+    setFailed((f) => { const { [m.id]: _gone, ...rest } = f; return rest; });
     setProgress((p) => ({ ...p, [m.id]: 0 }));
     try {
       await downloadModel(m.id, (done, total) => setProgress((p) => ({ ...p, [m.id]: total ? done / total : 0 })));
       push("Model ready", `Downloaded the “${m.id}” speech model.`);
     } catch (e) {
-      push("Download failed", `${e instanceof Error ? e.message : String(e)} — use “Import model” with a file downloaded manually.`);
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/cancel/i.test(msg)) push("Download cancelled", `The “${m.id}” download was stopped. Nothing was installed.`);
+      else {
+        setFailed((f) => ({ ...f, [m.id]: msg }));
+        push("Download failed", `${msg} — you can retry, or use “Import model” with a file downloaded manually.`);
+      }
     } finally {
       setProgress((p) => { const { [m.id]: _drop, ...rest } = p; return rest; });
       load();
     }
   };
+  const remove = async (m: WhisperModel) => {
+    try { await deleteModel(m.id); } catch (e) { push("Couldn't remove the model", e instanceof Error ? e.message : String(e)); }
+    load();
+  };
+  const sizeText = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`);
+  const bytesText = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
   const importFile = async () => {
     try {
       const { open } = await import("@tauri-apps/plugin-dialog");
@@ -280,6 +303,7 @@ export function PluginsToolsSection() {
         ? "On your phone, video comes from the YouTube API (search and play only — no downloads), and speech-to-text and audio conversion run on-device through built-in libraries."
         : "BlackMusic ships with yt-dlp and whisper.cpp built in. You can update them, or point to your own build."}</p>
       <div className="pers">
+        <h3>Tools &amp; Integrations</h3>
         {mobile ? (
           <>
             <div className="pers__tool"><div><strong>YouTube</strong><small>Uses the YouTube API. Add your own key in Service API keys below if you want your own quota.</small></div></div>
@@ -295,27 +319,51 @@ export function PluginsToolsSection() {
         )}
 
         <h3>{t("settings.tools.models")}</h3>
-        <p className="pers__hint">{mobile ? "Models are downloaded from the official whisper.cpp source over HTTPS, checked, and can be removed any time to free space. " : "“tiny” is built in. "}Larger models are more accurate but slower; “.en” models are English-only and faster.</p>
+        <p className="pers__hint">Models are downloaded from the official whisper.cpp source over HTTPS, checked before they are used, and can be removed any time to free space. Larger models are usually more accurate but slower and need more memory; “.en” models are English-only. Results depend on your language, audio quality and hardware.</p>
 
+        {!models.some((m) => m.installed) && (
+          <p className="pers__hint" role="status">No speech model is installed yet. Download one below — speech-to-text features (such as generating lyrics) need one to work; everything else in BlackMusic works without it.</p>
+        )}
         <div className="pers__models">
-          {models.map((m) => (
-            <div key={m.id} className="pers__model" data-active={active === m.id}>
-              <label>
-                <input type="radio" name="whisper-model" checked={active === m.id} disabled={!m.installed} onChange={() => { setActive(m.id); void setActiveModel(m.id); }} />
-                {/*<strong>{m.id}</strong>*/}
-                <strong
-                  className="pers__model-name"
-                  title={WHISPER_MODEL_DESCRIPTIONS[m.id] ?? "Speech transcription model."}
-                    >
-                  {m.id}
-                </strong> 
-                <small>~{m.approxMb >= 1000 ? `${(m.approxMb / 1000).toFixed(1)} GB` : `${m.approxMb} MB`}{m.bundled ? " · built in" : ""}</small>
-              </label>
-              {m.id in progress ? <span className="pers__progress"><span style={{ width: `${Math.round(progress[m.id] * 100)}%` }} /></span>
-                : m.installed ? (m.bundled ? null : <button type="button" className="pers__chip" onClick={() => void deleteModel(m.id).then(load)}>{t("common.remove")}</button>)
-                : <button type="button" className="settings__update-btn" onClick={() => void download(m)}>{t("common.download")}</button>}
-            </div>
-          ))}
+          {models.map((m) => {
+            const busy = m.id in progress || m.downloading;
+            const selected = active === m.id;
+            const status = busy ? `Downloading ${Math.round((progress[m.id] ?? 0) * 100)}%`
+              : m.corrupt ? "Damaged — remove it, then download again"
+              : failed[m.id] ? "Download failed"
+              : m.installed ? (m.inUse ? "In use right now" : selected ? "Selected" : "Downloaded")
+              : "Not downloaded";
+            return (
+              <div key={m.id} className="pers__model" data-active={selected} data-state={busy ? "downloading" : m.corrupt || failed[m.id] ? "error" : m.installed ? "ready" : "missing"}>
+                <label>
+                  <input type="radio" name="whisper-model" checked={selected} disabled={!m.installed} onChange={() => { setActive(m.id); void setActiveModel(m.id); }} />
+                  <span className="pers__model-text">
+                    <strong className="pers__model-name">{m.id}</strong>
+                    <small className="pers__model-desc">{WHISPER_MODEL_DESCRIPTIONS[m.id] ?? "Speech transcription model."}</small>
+                    <small className="pers__model-meta">
+                      {m.installed && m.installedBytes ? `Installed · ${bytesText(m.installedBytes)}` : `Download ~${sizeText(m.approxMb)}`}
+                      {m.bundled ? " · included with this build" : ""} · {status}
+                    </small>
+                    {failed[m.id] && !busy && <small className="pers__model-error" role="alert">{failed[m.id]}</small>}
+                  </span>
+                </label>
+                {busy ? (
+                  <span className="pers__model-actions">
+                    <span className="pers__progress"><span style={{ width: `${Math.round((progress[m.id] ?? 0) * 100)}%` }} /></span>
+                    <button type="button" className="pers__chip" onClick={() => void cancelModelDownload(m.id)}>Cancel</button>
+                  </span>
+                ) : m.installed ? (
+                  m.bundled ? null : (
+                    <button type="button" className="pers__chip" disabled={m.inUse} title={m.inUse ? "A transcription is using this model — remove it after it finishes." : undefined} onClick={() => void remove(m)}>{t("common.remove")}</button>
+                  )
+                ) : m.corrupt ? (
+                  <button type="button" className="pers__chip" onClick={() => void remove(m)}>{t("common.remove")}</button>
+                ) : (
+                  <button type="button" className="settings__update-btn" onClick={() => void download(m)}>{failed[m.id] ? "Retry" : t("common.download")}</button>
+                )}
+              </div>
+            );
+          })}
         </div>
         {!mobile && <button type="button" className="settings__update-btn" onClick={() => void importFile()}>{t("common.import")} model…</button>}
       </div>
