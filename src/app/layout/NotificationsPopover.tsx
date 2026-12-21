@@ -1,3 +1,4 @@
+import { useServices } from "@/app/context/ServicesContext";
 import { useRef, useState } from "react";
 import { useNotifications } from "@/app/context/NotificationsContext";
 import { useClickOutside } from "@/lib/useClickOutside";
@@ -14,6 +15,7 @@ function timeAgo(ts: number): string {
 }
 
 export function NotificationsPopover() {
+  const { connectedIds, forceConnect } = useServices();
   const [open, setOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -45,9 +47,9 @@ export function NotificationsPopover() {
                 <div
                   key={n.id}
                   className="notifications-popover__item"
-                  data-actionable={Boolean(n.action)}
-                  role={n.action ? "button" : undefined}
-                  tabIndex={n.action ? 0 : undefined}
+                  data-actionable={n.action === "changelog"}
+                  role={n.action === "changelog" ? "button" : undefined}
+                  tabIndex={n.action === "changelog" ? 0 : undefined}
                   onClick={() => {
                     if (n.action === "changelog") {
                       setChangelogOpen(true);
@@ -57,7 +59,12 @@ export function NotificationsPopover() {
                 >
                   <span className="notifications-popover__item-title">{n.title}</span>
                   {n.body && <span className="notifications-popover__item-body">{n.body}</span>}
-                  <span className="notifications-popover__item-time">{timeAgo(n.createdAt)}{n.action ? " · View changes" : ""}</span>
+                  {typeof n.action === "object" && n.action.kind === "force-service" && !connectedIds.has(n.action.serviceId) && (
+                    <button type="button" className="notifications-popover__action" onClick={(e) => { e.stopPropagation(); forceConnect((n.action as { serviceId: string }).serviceId); setOpen(false); }}>
+                      Force access — continue without a key
+                    </button>
+                  )}
+                  <span className="notifications-popover__item-time">{timeAgo(n.createdAt)}{n.action === "changelog" ? " · View changes" : ""}</span>
                 </div>
               ))}
             </div>
