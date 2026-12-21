@@ -1,0 +1,20 @@
+/* Four-bar level meter. Playing = animated; paused/stopped = the same bars, still and dimmed. Bars use the theme accent. */
+.playing-indicator { display: inline-flex; align-items: flex-end; justify-content: center; gap: 2px; flex-shrink: 0; vertical-align: middle; }
+.playing-indicator > i { display: block; width: 2px; min-height: 3px; height: 40%; border-radius: 1px; background: var(--color-accent, #ff2d5a); transform-origin: bottom; }
+.playing-indicator[data-state="playing"] > i { animation: pi-bar 0.9s ease-in-out infinite; }
+.playing-indicator[data-state="playing"] > i:nth-child(2) { animation-delay: -0.55s; }
+.playing-indicator[data-state="playing"] > i:nth-child(3) { animation-delay: -0.25s; }
+.playing-indicator[data-state="playing"] > i:nth-child(4) { animation-delay: -0.7s; }
+.playing-indicator[data-state="paused"] > i { opacity: 0.5; }
+.playing-indicator[data-state="paused"] > i:nth-child(1) { height: 45%; }
+.playing-indicator[data-state="paused"] > i:nth-child(2) { height: 80%; }
+.playing-indicator[data-state="paused"] > i:nth-child(3) { height: 55%; }
+.playing-indicator[data-state="paused"] > i:nth-child(4) { height: 35%; }
+@keyframes pi-bar { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .playing-indicator[data-state="playing"] > i { animation: none; } .playing-indicator[data-state="playing"] > i:nth-child(odd) { height: 85%; } }
+
+/* Inline (before a title) — small gap; badge (over artwork) — sits bottom-left on a dark chip. */
+.playing-indicator:not(.playing-indicator--badge) { margin-right: 6px; }
+.playing-indicator--badge { position: absolute; left: 6px; bottom: 6px; padding: 4px; box-sizing: content-box; border-radius: 6px; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(2px); }
+.rail-item__art, .library-page__track-title { position: relative; }
+.queue-strip__thumb, .qwin__thumb { position: relative; }
