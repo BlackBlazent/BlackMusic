@@ -71,7 +71,7 @@ export function LyricsOverlay() {
         <p className="lyrics__note">{status === "idle" ? "Play something to see lyrics." : "Lyrics unavailable for this track."}</p>
         {status === "unavailable" && currentTrack?.path && (
           <button type="button" className="lyrics__generate" disabled={transcribing} onClick={() => void generateFromAudio()}>
-            {transcribing ? "Transcribing with whisper.cpp…" : "Generate with whisper.cpp"}
+            {transcribing ? "Generating lyrics…" : "Generate lyrics"}
           </button>
         )}
       </>
