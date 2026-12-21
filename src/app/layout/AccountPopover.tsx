@@ -5,7 +5,7 @@ import { ProfileCard } from "./ProfileCard";
 import "./AccountPopover.css";
 
 export function AccountPopover({ onClose }: { onClose: () => void }) {
-  const { user, signOut, deleteAccount } = useAuth();
+  const { user, signOut, deleteAccount, sessionState } = useAuth();
   const ref = useRef<HTMLDivElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
@@ -23,6 +23,11 @@ export function AccountPopover({ onClose }: { onClose: () => void }) {
     <div className="account-popover" ref={ref}>
       <div className="account-popover__profile">
         <ProfileCard user={user} size={44} />
+        {sessionState === "offline-restored" && (
+          <p className="account-popover__offline" role="status">
+            You're offline. You stay signed in on this device; BlackMusic will check your account again when you're back online.
+          </p>
+        )}
       </div>
 
       <div className="account-popover__actions">
