@@ -23,6 +23,12 @@ import type { Track } from "@/lib/types";
 import { buildSpotifyShelves, buildTrackShelves, isSpotifyAuthIssue, type Shelf, type ShelfItem } from "./shelves";
 import { ShelfRow } from "./ShelfRow";
 import "./Online.css";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
+import { useOnlineTrackMenu } from "@/app/components/useTrackMenus";
+import { OnlinePlaylistsSection } from "./OnlinePlaylistsSection";
+import { FallbackArt } from "@/app/components/FallbackArt";
+import { useYtdlpAccess, ytdlpAccessEnabled, ytdlpAccessSupported } from "@/lib/services/ytdlpAccess";
+import { browseViaYtdlp } from "@/lib/services/ytdlpBrowse";
 
 type View = "shelves" | "map" | "milestones" | "graph" | "list";
 const LOAD_TIMEOUT_MS = 15_000;
@@ -30,12 +36,13 @@ const LOAD_TIMEOUT_MS = 15_000;
 const SERVICE_NOTES: Record<string, string> = {
   spotify: "Plays through Spotify's Web Playback SDK — requires Spotify Premium and the desktop/mobile Spotify app to be closed so this device can become the active player.",
   lastfm: "Last.fm lists music but doesn't stream it — BlackMusic finds a playable stream for whatever you click.",
-  youtube: "Plays the video's audio through the bundled yt-dlp; switch to Playground → Video to watch it.",
+  youtube: "Plays the video's audio; switch to Playground → Video to watch it.",
   tidal: "Tidal lists tracks; BlackMusic finds a playable stream for whatever you click.",
 };
 
 export function Online() {
   const { activeServiceId, connectedIds, connect, disconnect, setActiveService } = useServices();
+  const ytdlp = useYtdlpAccess();
   const { signInWithProvider } = useAuth();
   const { apis: customApis } = useCustomApis();
   const service =
@@ -46,6 +53,9 @@ export function Online() {
   const isConnected = connectedIds.has(activeServiceId);
 
   const { tracks: localTracks } = useLibrary();
+  // 3.1.0 (Part X §10.4): right-click / long-press menu — Pin to First · Add to Playlist · Remove from List (no Edit Metadata for online items).
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  const onlineMenu = useOnlineTrackMenu({ onRemove: (ts) => setRemovedIds((prev) => new Set([...prev, ...ts.map((t) => t.id)])) });
   const { playTrack } = usePlayback();
   const { events } = usePlaybackHistory();
   const { push } = useNotifications();
@@ -58,6 +68,9 @@ export function Online() {
   const [view, setView] = useState<View>("shelves");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const { forceConnect } = useServices();
+  // 3.1.0: true while the list on screen came from public sources because the service has no key (a key added later switches back automatically).
+  const [publicMode, setPublicMode] = useState(false);
   const [shine] = useSharedSetting<boolean>("onlineArtShine", true);
   const state = serviceState(activeServiceId);
   const promos = useApiPromotions("online");
@@ -83,6 +96,7 @@ export function Online() {
     setLoading(true);
     setError(null);
     setNeedsKey(false);
+    setPublicMode(false);
     setShelves([]);
 
     // IMP-02: never an endless spinner — after ~15 s stop and offer Retry.
@@ -95,6 +109,7 @@ export function Online() {
 
     (async () => {
       try {
+        setPublicMode(false);
         if (activeServiceId === "bmusic") {
           const built = await buildTrackShelves([...localTracks].sort((a, b) => b.addedAt - a.addedAt), { serviceId: "bmusic", recents });
           if (!cancelled) {
@@ -102,7 +117,20 @@ export function Online() {
             setShelves(built);
           }
         } else if (activeServiceId === "spotify") {
-          const built = await buildSpotifyShelves();
+          let built: Awaited<ReturnType<typeof buildSpotifyShelves>>;
+          try {
+            built = await buildSpotifyShelves();
+          } catch (e) {
+            // Not signed in to Spotify, but public-source access is on (desktop): browse that way instead of stopping at an error.
+            const pub = ytdlpAccessEnabled() && isSpotifyAuthIssue(e) ? await browseViaYtdlp("spotify", undefined, 50).catch(() => null) : null;
+            if (!pub?.length) throw e;
+            if (cancelled) return;
+            setNeedsKey(false);
+            setPublicMode(true);
+            setRemoteTracks(pub);
+            setShelves(await buildTrackShelves(pub, { serviceId: "spotify" }));
+            return;
+          }
           if (cancelled) return;
           setShelves(built);
           setRemoteTracks(built.flatMap((s) => s.items.map((i) => i.track).filter((t): t is Track => Boolean(t))));
@@ -110,6 +138,7 @@ export function Online() {
           const result = await fetchServiceTracks(activeServiceId, 50);
           if (cancelled) return;
           setNeedsKey(result.needsKey);
+          setPublicMode(Boolean(result.publicMode));
           setRemoteTracks(result.tracks);
           const keys = await loadServiceKeys();
           setShelves(await buildTrackShelves(result.tracks, { serviceId: activeServiceId, lastfmKey: keys.lastfm || (import.meta.env.VITE_LASTFM_API_KEY as string | undefined) }));
@@ -142,7 +171,7 @@ export function Online() {
       clearTimeout(watchdog);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- localTracks/recents only matter for the BlackMusic catalog
-  }, [activeServiceId, isConnected, service?.name, retryKey, activeServiceId === "bmusic" ? localTracks.length : 0]);
+  }, [activeServiceId, isConnected, service?.name, retryKey, ytdlp.enabled, activeServiceId === "bmusic" ? localTracks.length : 0]);
 
   const playable = (t: Track) => Boolean(t.sourceUrl || t.path || t.resolve) || isSpotifyTrackId(t.id);
 
@@ -203,7 +232,9 @@ export function Online() {
     );
   }
 
-  const tracks = activeServiceId === "bmusic" ? localTracks : remoteTracks;
+  const baseTracks = (activeServiceId === "bmusic" ? localTracks : remoteTracks).filter((t) => !removedIds.has(t.id));
+  const pinRank = new Map(onlineMenu.pinnedIds.map((id, i) => [id, i]));
+  const tracks = [...baseTracks.filter((t) => pinRank.has(t.id)).sort((a, b) => pinRank.get(a.id)! - pinRank.get(b.id)!), ...baseTracks.filter((t) => !pinRank.has(t.id))];
   const discover = activeServiceId === "bmusic" ? null : buildDiscoverShelf(remoteTracks, localTracks, recents.map((t) => t.artist));
   const playRemote = (t: Track) => playable(t) && playTrack(t, tracks.filter(playable));
 
@@ -220,10 +251,23 @@ export function Online() {
 
       {SERVICE_NOTES[activeServiceId] && tracks.length > 0 && <p className="online-page__notice">{SERVICE_NOTES[activeServiceId]}</p>}
 
+      {publicMode && !needsKey && tracks.length > 0 && (
+        <p className="online-page__notice" role="status">
+          Browsing {service?.name} without a key — results come from public sources and play as a match. Add your {service?.name} key in Settings → Service API keys to use {service?.name} directly.
+        </p>
+      )}
+
       {needsKey && (
         <p className="online-page__notice">
           {credentialNote(activeServiceId) ?? (
-            <>{service?.name} is ready to go — it just needs its API key. Paste it in Settings → Service API keys.</>
+            <>
+              {service?.name} is ready to go — it just needs its API key. Paste it in Settings → Service API keys.
+              {ytdlpAccessSupported() && (
+                ytdlp.enabled
+                  ? <> {service?.name}'s own catalog can't be listed without its key or login, but songs you already have from it still play as a matched public upload.</>
+                  : <> Or <button type="button" className="online-page__force" onClick={() => forceConnect(activeServiceId)}>Force access — continue without a key</button> (results come from public sources).</>
+              )}
+            </>
           )}
         </p>
       )}
@@ -269,6 +313,7 @@ export function Online() {
             <ShelfRow key={shelf.id} shelf={shelf} onActivate={(i, s) => void onActivate(i, s)} busyId={busyId} />
           ))}
           {shelves.length === 0 && <p className="online-page__empty">Nothing to show from {service?.name} yet.</p>}
+          <OnlinePlaylistsSection />
         </>
       )}
 
@@ -291,7 +336,7 @@ export function Online() {
             return (
               <Fragment key={track.id}>
                 {slots.includes(index) && <PromotionRow promotion={promos[slots.indexOf(index)]} variant="online" />}
-                <div className="online-page__row" onDoubleClick={() => playable && playTrack(track, tracks)}>
+                <div className="online-page__row" onDoubleClick={() => playable && playTrack(track, tracks)} {...onlineMenu.bindRow(track)}>
                   <button
                     type="button"
                     className="online-page__art"
@@ -299,9 +344,9 @@ export function Online() {
                     onClick={() => playable && playTrack(track, tracks)}
                     aria-label={`Play ${track.title}`}
                   >
-                    {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <PlaygroundIcon />}
+                    {track.artworkUrl ? <img src={track.artworkUrl} alt="" loading="lazy" /> : <FallbackArt fallback={<PlaygroundIcon />} />}
                   </button>
-                  <span className="online-page__title">{track.title}</span>
+                  <span className="online-page__title"><PlayingIndicator trackId={track.id} /> {track.title}</span>
                   <span>{track.artist}</span>
                   <span>{track.album}</span>
                   <span>{formatDuration(track.duration)}</span>
@@ -312,6 +357,7 @@ export function Online() {
           {tracks.length === 0 && <p className="online-page__empty">Nothing to show from {service?.name} yet.</p>}
         </div>
       )}
+      {onlineMenu.elements}
     </div>
   );
 }
