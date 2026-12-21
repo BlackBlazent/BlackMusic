@@ -1,13 +1,13 @@
 {
   "name": "blackmusic",
   "productName": "BlackMusic",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "BlackMusic — a local-first music player that bridges your own library with the services you already use.",
   "license": "all-rights-reserved",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/build-extensions.mjs && tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext .ts,.tsx",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
@@ -15,12 +15,19 @@
     "sidecars": "node scripts/fetch-sidecars.mjs",
     "sidecars:whisper": "node scripts/build-whisper.mjs",
     "tauri:dev": "node scripts/fetch-sidecars.mjs --if-missing && tauri dev",
-    "tauri:build": "node scripts/fetch-sidecars.mjs --if-missing && tauri build",
+    "tauri:build": "node scripts/fetch-sidecars.mjs --if-missing && node scripts/bundle-model.mjs --clean && tauri build",
+    "prepare:production": "node scripts/prepare-production-build.mjs",
+    "tauri:build:bundled-model": "node scripts/fetch-sidecars.mjs --if-missing --with-model=tiny && node scripts/bundle-model.mjs tiny && tauri build --config src-tauri/tauri.bundled-model.conf.json",
     "tauri:android": "tauri android build",
     "tauri:android:dev": "tauri android dev",
     "tauri:ios": "tauri ios build",
     "promotions-server": "node server/promotions-server.mjs",
-    "build:webos": "node scripts/build-webos.mjs"
+    "build:webos": "node scripts/build-webos.mjs",
+    "build:extensions": "node scripts/build-extensions.mjs",
+    "test:3.1": "node scripts/run-tests.mjs",
+    "ravensyntha:sync": "node scripts/ravensyntha-sync.mjs",
+    "ravensyntha:export": "node scripts/export-ravensyntha-repo.mjs",
+    "ravensyntha:check": "node scripts/ravensyntha-sync.mjs --check"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
