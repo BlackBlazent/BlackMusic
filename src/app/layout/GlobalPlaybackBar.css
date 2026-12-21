@@ -276,3 +276,7 @@
 
 .global-bar__seek-track { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
 .global-bar__seek-track input { width: 100%; }
+
+/* 3.1.0 (Part III): mini-player sits as a distinct strip above the nav — hairline top edge, even padding, title block truncates. */
+.global-bar--mobile { border-top: 1px solid var(--color-border); padding-block: var(--space-2); }
+.global-bar--mobile .global-bar__title, .global-bar--mobile .global-bar__artist { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
