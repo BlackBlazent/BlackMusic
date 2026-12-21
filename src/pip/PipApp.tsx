@@ -16,6 +16,7 @@ import { CloseIcon, ExpandIcon, NextIcon, PauseIcon, PlayIcon, PlaygroundIcon, P
 import { Back10Icon, Forward10Icon, RepeatModeIcon } from "./pipIcons";
 import "./PipApp.css";
 
+import { FallbackArt } from "@/app/components/FallbackArt";
 const SKIP_SECONDS = 10;
 const OPTIMISTIC_TIMEOUT_MS = 1500;
 const REPEAT_LABEL: Record<RepeatMode, string> = { off: "Repeat off", queue: "Repeat all", track: "Repeat one" };
@@ -280,7 +281,7 @@ export function PipApp() {
           ) : state?.artwork ? (
             <img src={state.artwork} alt="" draggable={false} />
           ) : (
-            <PlaygroundIcon className="pip-app__placeholder" />
+            <FallbackArt fallback={<PlaygroundIcon className="pip-app__placeholder" />} />
           )}
           {flash && (
             <div className="pip-app__flash" key={flash.id} role="status" aria-live="polite">
