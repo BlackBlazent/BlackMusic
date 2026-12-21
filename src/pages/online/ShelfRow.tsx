@@ -1,14 +1,16 @@
 import { useRef, useState } from "react";
 import type { Shelf, ShelfItem } from "./shelves";
 import { PlaygroundIcon } from "@/app/layout/icons";
+import { FallbackArt } from "@/app/components/FallbackArt";
+import { BmIcon } from "@/app/components/BmIcon";
 
 function Card({ item, onActivate, busy }: { item: ShelfItem; onActivate: (i: ShelfItem) => void; busy: boolean }) {
   return (
     <button type="button" className="shelf-card" data-round={Boolean(item.round)} data-busy={busy} onClick={() => onActivate(item)} title={item.title}>
       <span className="shelf-card__art">
-        {item.image ? <img src={item.image} alt="" loading="lazy" draggable={false} /> : <PlaygroundIcon />}
+        {item.image ? <img src={item.image} alt="" loading="lazy" draggable={false} /> : <FallbackArt fallback={<PlaygroundIcon />} />}
         {item.badge && <span className="shelf-card__badge">{item.badge}</span>}
-        <span className="shelf-card__play" aria-hidden="true">▶</span>
+        <span className="shelf-card__play" aria-hidden="true"><BmIcon name="play" size={18} /></span>
       </span>
       <span className="shelf-card__title">{item.title}</span>
       {item.subtitle && <span className="shelf-card__subtitle">{item.subtitle}</span>}
