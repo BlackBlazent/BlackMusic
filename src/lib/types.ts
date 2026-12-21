@@ -37,7 +37,9 @@ export interface Track {
 export type StreamRecipe =
   | { kind: "youtube"; videoId: string }
   /** Resolve by searching "artist title" (YouTube via yt-dlp, then Deezer/Audius previews as fallback). */
-  | { kind: "search"; query: string };
+  | { kind: "search"; query: string }
+  /** 3.1.0: a public page yt-dlp can read directly (e.g. a SoundCloud track) — desktop only, played as that page's own audio. */
+  | { kind: "url"; url: string };
 
 export type RepeatMode = "off" | "track" | "queue";
 
