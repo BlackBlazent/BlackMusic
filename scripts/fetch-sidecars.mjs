@@ -5,11 +5,13 @@
  *   src-tauri/binaries/yt-dlp-<target-triple>[.exe]        standalone (PyInstaller) yt-dlp, downloaded from its GitHub releases
  *   src-tauri/binaries/whisper-cli-<target-triple>[.exe]   whisper.cpp CLI — built from source by scripts/build-whisper.mjs
  *   src-tauri/binaries/open_explorer-<triple>              Windows-only helper; a no-op stand-in elsewhere
- *   src-tauri/resources/models/ggml-tiny.bin               the built-in whisper model (~75 MB)
+ *   src-tauri/resources/models/ggml-<id>.bin               OPTIONAL bundled whisper model — fetched ONLY with --with-model[=id] or BUNDLE_WHISPER_MODEL=<id>
+ *                                                          (3.1.0: the default release is lightweight and ships no speech model; users download one in Settings)
  *
  * Usage:  node scripts/fetch-sidecars.mjs [--if-missing] [--target <triple>] [--all]
  *   --if-missing  skip anything that already exists (used by the tauri:dev / tauri:build scripts)
  *   --target      cross-target triple (defaults to the host)
+ *   --with-model[=id]  also fetch a whisper model to bundle (default id: tiny). Without this flag NO model is downloaded.
  *   --all         fetch yt-dlp for Windows, Linux and both macOS triples (handy for committing release assets)
  *
  * Every download is optional: if it fails (offline machine) a tiny placeholder is written so the build still passes,
@@ -77,14 +79,23 @@ async function ensureYtDlp(t) {
   }
 }
 
+// 3.1.0 (Part XXI 21.4/21.5): speech-model weights are NOT part of the default build. A model is fetched only when explicitly asked for.
+const withModelArg = args.find((a) => a === "--with-model" || a.startsWith("--with-model="));
+const modelId = withModelArg ? (withModelArg.split("=")[1] || "tiny") : (process.env.BUNDLE_WHISPER_MODEL || "");
+
 async function ensureModel() {
-  const dest = join(models, "ggml-tiny.bin");
+  if (!modelId) {
+    console.log("[sidecars] speech model: not bundled (lightweight build) — users download one in Settings → Plug-ins & Tools.");
+    return;
+  }
+  if (!/^[a-z0-9.\-]+$/.test(modelId)) { console.warn(`[sidecars] ignoring invalid model id "${modelId}"`); return; }
+  const dest = join(models, `ggml-${modelId}.bin`);
   if (real(dest)) return;
   try {
-    console.log("[sidecars] whisper tiny model …");
-    await download("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin", dest);
+    console.log(`[sidecars] whisper ${modelId} model …`);
+    await download(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${modelId}.bin`, dest);
   } catch (e) {
-    console.warn(`[sidecars] model download failed: ${e.message} — download ggml-tiny.bin manually or use Settings → Plugins & Tools → Import model.`);
+    console.warn(`[sidecars] model download failed: ${e.message} — the model-bundled build needs it; download ggml-${modelId}.bin manually, or build the default lightweight app.`);
   }
 }
 
@@ -119,5 +130,9 @@ if (isWin(target)) {
 const openExplorer = join(bin, `open_explorer-${target}${ext(target)}`);
 if (!existsSync(openExplorer)) placeholder(openExplorer, "open_explorer is Windows-only");
 
+// The models folder (with its README) must always exist so the resource list never points at nothing.
+mkdirSync(models, { recursive: true });
+const readme = join(models, "README.txt");
+if (!existsSync(readme)) writeFileSync(readme, "Optional bundled speech models go here (see scripts/bundle-model.mjs). The default build bundles none.\n");
 await ensureModel();
 console.log("[sidecars] done.");
