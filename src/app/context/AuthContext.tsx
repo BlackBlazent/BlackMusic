@@ -7,6 +7,7 @@ import { completeAuthFromUrl } from "@/lib/auth/authCallback";
 import { storeSpotifyProviderTokens } from "@/lib/services/spotifyClient";
 import { SERVICE_AUTH_SCOPES } from "@/lib/services/serviceRegistry";
 import { useNotifications } from "./NotificationsContext";
+import { clearMarker, decideStartup, isNetworkError, isSessionRevoked, loadMarker, saveMarker, type SessionState } from "@/lib/auth/offlineSession";
 
 export type AuthProviderId = "google" | "github" | "facebook" | "spotify";
 
@@ -46,6 +47,11 @@ interface AuthContextValue {
   /** Message shown after a successful email sign-up that still needs confirmation. */
   notice: string | null;
   signOut: () => Promise<void>;
+  /**
+   * 3.1.0 (19.2): "verified" = the server confirmed this session this run; "offline-restored" = signed-in state restored from the local marker
+   * while offline (re-validated automatically when connectivity returns — never presented as freshly verified); "signed-out".
+   */
+  sessionState: SessionState;
   deleteAccount: () => Promise<{ ok: boolean; message: string }>;
 }
 
@@ -57,6 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sessionState, setSessionState] = useState<SessionState>("signed-out");
+  const sessionStateRef = useRef<SessionState>("signed-out");
+  const applySessionState = (next: SessionState) => { sessionStateRef.current = next; setSessionState(next); };
   const configured = isSupabaseConfigured();
   const pushRef = useRef(push);
   const lastNotifiedUser = useRef<string | null>(null);
@@ -68,11 +77,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     getSupabaseClient().then((client) => {
       if (!client) return;
-      client.auth.getSession().then(({ data }) => {
-        setUser(data.session ? toAuthUser(data.session) : null);
-      });
+
+      const markVerified = (session: Session) => {
+        const next = toAuthUser(session);
+        setUser(next);
+        applySessionState("verified");
+        saveMarker(next); // non-secret restoration marker (no tokens / passwords)
+        return next;
+      };
+
+      // Re-check with the real provider. Used at start-up and whenever connectivity returns.
+      const validate = async (reason: "startup" | "reconnect") => {
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (data.session) {
+          markVerified(data.session);
+          return;
+        }
+        const marker = loadMarker();
+        const decision = decideStartup({ hasSession: false, error: sessionError, online: typeof navigator === "undefined" ? true : navigator.onLine, marker });
+        if (decision.kind === "offline-restored") {
+          // Keep the signed-in UI, clearly marked as not yet verified; try again when we're back online.
+          setUser(marker!.user as AuthUser);
+          applySessionState("offline-restored");
+          return;
+        }
+        if (decision.kind === "signed-out") {
+          const wasSignedIn = sessionStateRef.current !== "signed-out" || decision.expired;
+          clearMarker();
+          setUser(null);
+          applySessionState("signed-out");
+          if (wasSignedIn && reason === "reconnect" || (decision.expired && isSessionRevoked(sessionError))) {
+            pushRef.current("Please sign in again", "Your session expired or was ended on another device, so BlackMusic couldn't keep you signed in. Sign in to continue syncing.");
+          } else if (decision.expired && reason === "startup") {
+            pushRef.current("Please sign in again", "Your previous session is no longer valid, so you've been signed out.");
+          }
+        }
+      };
+
+      void validate("startup");
+      const onOnline = () => { if (sessionStateRef.current === "offline-restored") void validate("reconnect"); };
+      const onVisible = () => { if (document.visibilityState === "visible" && sessionStateRef.current === "offline-restored" && navigator.onLine) void validate("reconnect"); };
+      window.addEventListener("online", onOnline);
+      document.addEventListener("visibilitychange", onVisible);
+
       const { data: sub } = client.auth.onAuthStateChange((event, session) => {
-        setUser(session ? toAuthUser(session) : null);
+        if (session) {
+          markVerified(session);
+        } else if (event === "SIGNED_OUT") {
+          // An explicit sign-out (or the server ending the session). A failed offline refresh does NOT emit this, and the
+          // INITIAL_SESSION-with-no-session event must not undo an offline restoration — validate() above decides that.
+          clearMarker();
+          setUser(null);
+          applySessionState("signed-out");
+        }
         if (session && event === "SIGNED_IN") {
           const next = toAuthUser(session);
           // Spotify signs in through Supabase now — its provider token is the
@@ -87,7 +144,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (event === "SIGNED_OUT") lastNotifiedUser.current = null;
       });
-      unsubscribe = () => sub.subscription.unsubscribe();
+      unsubscribe = () => {
+        sub.subscription.unsubscribe();
+        window.removeEventListener("online", onOnline);
+        document.removeEventListener("visibilitychange", onVisible);
+      };
     });
 
     return () => unsubscribe?.();
@@ -144,6 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     error,
     notice,
+    sessionState,
     signInWithEmail: (email, password) => run((c) => c.auth.signInWithPassword({ email, password })),
     signUpWithEmail: async (email, password) => {
       setNotice(null);
@@ -188,8 +250,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => {
       const client = await getSupabaseClient();
-      await client?.auth.signOut();
+      clearMarker(); // sign-out must also forget the offline marker, or the next offline start would "restore" a user who left
+      try {
+        await client?.auth.signOut();
+      } catch (e) {
+        if (!isNetworkError(e as Error)) throw e;
+        // Offline: the server can't be told, but THIS device must still forget the session (otherwise it would reappear next launch).
+        await client?.auth.signOut({ scope: "local" }).catch(() => undefined);
+      }
       setUser(null);
+      applySessionState("signed-out");
       pushRef.current("Signed out", "You've been signed out of BlackMusic.");
     },
     deleteAccount: async () => {
