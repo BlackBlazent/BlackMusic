@@ -11,6 +11,7 @@ import { downloadToTemp, previewSrc } from "@/lib/library/coverArt";
 import { writeMetadata } from "@/lib/library/metadataEditor";
 import { useTracksWithExtras } from "@/lib/library/trackExtras";
 import type { Track } from "@/lib/types";
+import { PlayingIndicator } from "@/app/components/PlayingIndicator";
 
 const DAY = 86_400_000;
 const dayKey = (t: number) => {
@@ -136,7 +137,7 @@ export function MemoryHighlights() {
                   {h.queue.length > 1 && (
                     <ul>
                       {h.queue.slice(0, 8).map((x) => (
-                        <li key={x.id}><button type="button" onClick={() => playTrack(x, h.queue)}><span>{x.title}</span><small>{x.artist}</small></button></li>
+                        <li key={x.id}><button type="button" onClick={() => playTrack(x, h.queue)}><span><PlayingIndicator trackId={x.id} /> {x.title}</span><small>{x.artist}</small></button></li>
                       ))}
                     </ul>
                   )}
@@ -229,7 +230,7 @@ export function ListeningDiary() {
 
   if (model.rows.length === 0) return null;
   const mini = (x: Track, queue: Track[]) => (
-    <li key={x.id}><button type="button" onClick={() => playTrack(x, queue)} title={`Play ${x.title}`}><span>{x.title}</span><small>{x.artist}</small></button></li>
+    <li key={x.id}><button type="button" onClick={() => playTrack(x, queue)} title={`Play ${x.title}`}><span><PlayingIndicator trackId={x.id} /> {x.title}</span><small>{x.artist}</small></button></li>
   );
   return (
     <section className="home-page__rail">
