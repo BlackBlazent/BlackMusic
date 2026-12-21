@@ -1,0 +1,12 @@
+import * as m from "../.build/onlinePlaylists.mjs"; import assert from "node:assert/strict";
+const yt = { id:"youtube:abc", path:"", title:"Song", artist:"A", album:"", duration:100, sourceUrl:"", addedAt:1, provider:"youtube", resolve:{kind:"youtube",videoId:"abc"}, artworkUrl:"data:image/png;base64,xx" };
+const t = m.toPlaylistTrack(yt); assert.equal(t.sourceId,"abc"); assert.equal(t.artworkUrl,undefined); assert.deepEqual(t.sourceUrls,["https://www.youtube.com/watch?v=abc"]);
+assert.equal(m.playability(t,"youtube").playable,true); const p=m.playability(t,"spotify"); assert.equal(p.playable,false); assert.match(p.reason,/YouTube/);
+let pl = m.newPlaylist({name:"P1", provider:"youtube"}); let r = m.withTracks(pl,[t,t]); assert.equal(r.added,1); r = m.withTracks(r.playlist,[t]); assert.equal(r.added,0);
+const sp = {...t,id:"spotify:1",provider:"spotify",sourceId:"1"}; const mixed = m.withTracks(r.playlist,[sp]); assert.equal(mixed.playlist.provider,"mixed");
+assert.equal(m.fromPlaylistTrack(t).resolve.videoId,"abc"); assert.equal(m.sourceLabel("youtube"),"From YouTube");
+assert.equal(m.providerFromUrl("https://music.youtube.com/playlist?list=1"),"youtube"); assert.equal(m.providerFromUrl("https://evil.example/x"),null);
+assert.deepEqual(m.parseStored("not json"),[]); assert.deepEqual(m.parseStored('[{"id":1}]'),[]);
+const j = JSON.stringify({title:"Mix",entries:[{id:"a1",title:"T1",uploader:"X - Topic",duration:61.2},{id:"a2"}]});
+const imp = m.playlistFromYtdlpJson(j,"https://youtu.be/x","youtube"); assert.equal(imp.tracks.length,1); assert.equal(imp.tracks[0].artist,"X"); assert.equal(imp.tracks[0].resolve.videoId,"a1");
+console.log("online playlist tests passed");
